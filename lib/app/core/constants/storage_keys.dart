@@ -1,0 +1,9 @@
+abstract final class StorageKeys {
+  static const themeMode = 'theme_mode';
+  static const localeCode = 'locale_code';
+  static const onboardingComplete = 'onboarding_complete';
+  static const accessToken = 'access_token';
+  static const refreshToken = 'refresh_token';
+  static const accessTokenExpiresAt = 'access_token_expires_at';
+  static const refreshTokenExpiresAt = 'refresh_token_expires_at';
+}

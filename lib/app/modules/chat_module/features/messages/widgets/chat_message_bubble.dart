@@ -1,0 +1,365 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:intl/intl.dart';
+
+import 'package:iuqt/app/core/extensions/context_extensions.dart';
+import 'package:iuqt/app/core/theme/app_colors.dart';
+import 'package:iuqt/app/modules/chat_module/features/calling/models/call_log.dart';
+import 'package:iuqt/app/modules/chat_module/shared/models/chat_message_item.dart';
+import 'chat_message_content.dart';
+
+class ChatMessageBubble extends StatelessWidget {
+  const ChatMessageBubble({
+    required this.message,
+    required this.mine,
+    required this.showSender,
+    this.showAvatar = true,
+    super.key,
+  });
+
+  final ChatMessageItem message;
+  final bool mine;
+  final bool showSender;
+  final bool showAvatar;
+
+  @override
+  Widget build(BuildContext context) {
+    if (message.messageType == 'call') {
+      return _CallLogBubble(
+        message: message,
+        mine: mine,
+        showSender: showSender,
+      );
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final media =
+        message.messageType == 'image' || message.messageType == 'video';
+    final mineColor = const Color(0xFFD6E4FF);
+    final bubble = Container(
+      margin: EdgeInsets.symmetric(vertical: 8.h),
+      padding: media
+          ? EdgeInsets.zero
+          : EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.74),
+      decoration: media
+          ? null
+          : BoxDecoration(
+              color: mine
+                  ? mineColor
+                  : dark
+                  ? AppColors.theirsBubbleDark
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(18.r),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(
+          color: dark && !mine ? Colors.white : AppColors.ink,
+          height: 1.35,
+          fontSize: 15.sp,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: mine
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            if (showSender && !mine && message.sender != null)
+              Padding(
+                padding: EdgeInsets.only(bottom: 2.h, left: media ? 4.w : 0),
+                child: Text(
+                  message.sender!.label,
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    color: AppColors.gradientViolet,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            if (media)
+              Stack(
+                children: [
+                  ChatMessageContent(message: message, mine: mine),
+                  Positioned(
+                    right: 6.w,
+                    bottom: 6.h,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+                        child: ChatMessageMeta(
+                          message: message,
+                          mine: mine,
+                          onMedia: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              ChatMessageContent(message: message, mine: mine),
+            if (message.status == 'uploading')
+              Padding(
+                padding: EdgeInsets.only(top: 6.h),
+                child: LinearProgressIndicator(
+                  value: ((message.uploadProgress ?? 0).clamp(0, 100)) / 100,
+                  color: AppColors.gradientBlue,
+                  backgroundColor: Colors.black12,
+                ),
+              ),
+            if (!media) ...[
+              SizedBox(height: 4.h),
+              ChatMessageMeta(message: message, mine: mine),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (!showSender || mine) {
+      return Align(
+        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        child: bubble,
+      );
+    }
+    final image = message.sender?.profileImage;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Opacity(
+            opacity: showAvatar ? 1 : 0,
+            child: CircleAvatar(
+              radius: 14.r,
+              backgroundColor: AppColors.theirsBubble,
+              backgroundImage: image != null && image.startsWith('https')
+                  ? CachedNetworkImageProvider(image)
+                  : null,
+              child: image != null && image.startsWith('https')
+                  ? null
+                  : Text(
+                      message.sender?.label.isNotEmpty == true
+                          ? message.sender!.label.characters.first.toUpperCase()
+                          : '',
+                      style: TextStyle(
+                        fontSize: 11.sp,
+                        color: AppColors.gradientViolet,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+            ),
+          ),
+          SizedBox(width: 8.w),
+          Flexible(child: bubble),
+        ],
+      ),
+    );
+  }
+}
+
+class ChatMessageMeta extends StatelessWidget {
+  const ChatMessageMeta({
+    required this.message,
+    required this.mine,
+    this.onMedia = false,
+    super.key,
+  });
+
+  final ChatMessageItem message;
+  final bool mine;
+  final bool onMedia;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = message.createdAt == null
+        ? ''
+        : DateFormat.jm(Localizations.localeOf(context).toString())
+              .format(message.createdAt!.toLocal());
+    final color = onMedia ? Colors.white : AppColors.inkMuted;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(time, style: TextStyle(fontSize: 11.sp, color: color)),
+        if (mine) ...[
+          SizedBox(width: 4.w),
+          Icon(
+            _statusIcon(message.status),
+            size: 14.r,
+            color: _statusColor(message.status, onMedia),
+          ),
+        ],
+      ],
+    );
+  }
+
+  IconData _statusIcon(String status) {
+    return switch (status) {
+      'read' || 'delivered' => Icons.done_all,
+      'failed' => Icons.error_outline,
+      'sending' || 'uploading' => Icons.schedule,
+      _ => Icons.done,
+    };
+  }
+
+  Color _statusColor(String status, bool onMedia) {
+    return switch (status) {
+      'read' => onMedia ? const Color(0xFFB8F3FF) : AppColors.gradientBlue,
+      'failed' => AppColors.danger,
+      _ => onMedia ? Colors.white : AppColors.inkMuted,
+    };
+  }
+}
+
+class ChatDateChip extends StatelessWidget {
+  const ChatDateChip({required this.time, super.key});
+
+  final DateTime time;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).toString();
+    final local = time.toLocal();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(local.year, local.month, local.day);
+    final clock = DateFormat.jm(locale).format(local);
+    final label = day == today
+        ? clock
+        : day == today.subtract(const Duration(days: 1))
+        ? '${DateFormat.E(locale).format(local)} $clock'
+        : '${DateFormat.MMMd(locale).format(local)} $clock';
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 10.h),
+      child: Center(
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(20.r),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 12.sp, color: AppColors.inkMuted),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CallLogBubble extends StatelessWidget {
+  const _CallLogBubble({
+    required this.message,
+    required this.mine,
+    required this.showSender,
+  });
+
+  final ChatMessageItem message;
+  final bool mine;
+  final bool showSender;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final parsed = CallLogText.parse(message.content);
+    final missed = parsed.reason == 'missed' || parsed.reason == 'declined';
+    final color = missed ? AppColors.danger : AppColors.gradientViolet;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final time = message.createdAt == null
+        ? ''
+        : DateFormat.jm(Localizations.localeOf(context).toString())
+              .format(message.createdAt!.toLocal());
+    final card = Container(
+      margin: EdgeInsets.symmetric(vertical: 8.h),
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.74),
+      decoration: BoxDecoration(
+        color: mine
+            ? const Color(0xFFD6E4FF)
+            : dark
+            ? AppColors.theirsBubbleDark
+            : Colors.white,
+        borderRadius: BorderRadius.circular(18.r),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showSender && !mine && message.sender != null)
+            Padding(
+              padding: EdgeInsets.only(bottom: 4.h),
+              child: Text(
+                message.sender!.label,
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  color: AppColors.gradientViolet,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36.r,
+                height: 36.r,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  parsed.video ? Icons.videocam_rounded : Icons.call_rounded,
+                  color: color,
+                  size: 18.r,
+                ),
+              ),
+              SizedBox(width: 10.w),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      parsed.video ? l10n.callVideo : l10n.callVoice,
+                      style: TextStyle(
+                        color: dark && !mine ? Colors.white : AppColors.ink,
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${callLogDetail(l10n, parsed, message.durationSeconds)}'
+                      '${time.isEmpty ? '' : ' · $time'}',
+                      style: TextStyle(color: color, fontSize: 12.sp),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: card,
+    );
+  }
+}

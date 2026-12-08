@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="125" height="96" viewBox="0 0 125 96">
+  <title>IUQT logo — vector recreation from supplied transparent reference</title>
+  <defs>
+    <linearGradient id="orange" x1="0.42" y1="0" x2="0.53" y2="1"><stop stop-color="#FFEE35"/><stop offset=".22" stop-color="#FFC719"/><stop offset=".57" stop-color="#FF9000"/><stop offset="1" stop-color="#FF3105"/></linearGradient>
+    <linearGradient id="stem" x1=".7" y1=".16" x2=".22" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".35" stop-color="#F6FBFF"/><stop offset=".77" stop-color="#C4DDF6"/><stop offset="1" stop-color="#DAE9FD"/></linearGradient>
+    <linearGradient id="ring" x1=".75" y1="0" x2=".2" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".45" stop-color="#FCFEFF"/><stop offset=".75" stop-color="#F1F9FF"/><stop offset="1" stop-color="#E1EEFC"/></linearGradient>
+    <radialGradient id="ring-left" cx=".22" cy=".69" r=".34"><stop stop-color="#B3DCFF" stop-opacity=".94"/><stop offset="1" stop-color="#B3DCFF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="ring-right" cx=".76" cy=".88" r=".37"><stop stop-color="#4F9EFA"/><stop offset=".38" stop-color="#80BEFF" stop-opacity=".8"/><stop offset="1" stop-color="#9DCAFF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="ring-inner" cx=".49" cy=".48" r=".31"><stop offset=".58" stop-color="#93C7FF" stop-opacity=".65"/><stop offset="1" stop-color="#C8E5FF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="tail" x1=".16" y1=".1" x2=".91" y2=".9"><stop stop-color="#FFFFFF"/><stop offset=".37" stop-color="#FCFFFF"/><stop offset=".7" stop-color="#D1EDFF"/><stop offset="1" stop-color="#8FD7FF"/></linearGradient>
+  </defs>
+  <g id="i-dot"><ellipse cx="19.25" cy="15.6" rx="14.65" ry="14.5" fill="url(#orange)"/></g>
+  <g id="i-body"><rect x="6.7" y="29.65" width="23.6" height="58.8" rx="11.8" fill="url(#stem)" stroke="#D5EAFF" stroke-width=".35"/></g>
+  <g id="q-ring" fill-rule="evenodd">
+    <path d="M76.2 8.8 A41.1 40.2 0 1 1 76.2 89.2 A41.1 40.2 0 1 1 76.2 8.8 Z M76.5 27.1 A22.6 22.1 0 1 0 76.5 71.3 A22.6 22.1 0 1 0 76.5 27.1 Z" fill="url(#ring)" stroke="#D4E9FF" stroke-width=".4"/>
+    <path d="M76.2 8.8 A41.1 40.2 0 1 1 76.2 89.2 A41.1 40.2 0 1 1 76.2 8.8 Z M76.5 27.1 A22.6 22.1 0 1 0 76.5 71.3 A22.6 22.1 0 1 0 76.5 27.1 Z" fill="url(#ring-left)"/>
+    <path d="M76.2 8.8 A41.1 40.2 0 1 1 76.2 89.2 A41.1 40.2 0 1 1 76.2 8.8 Z M76.5 27.1 A22.6 22.1 0 1 0 76.5 71.3 A22.6 22.1 0 1 0 76.5 27.1 Z" fill="url(#ring-right)"/>
+    <path d="M76.2 8.8 A41.1 40.2 0 1 1 76.2 89.2 A41.1 40.2 0 1 1 76.2 8.8 Z M76.5 27.1 A22.6 22.1 0 1 0 76.5 71.3 A22.6 22.1 0 1 0 76.5 27.1 Z" fill="url(#ring-inner)"/>
+  </g>
+  <g id="q-tail"><path d="M83.25 55.3 Q89.1 50.2 95.5 56 L116.6 76.2 Q122.7 82.4 116.8 88.1 Q110.7 93.7 104.8 87.9 L82.4 65.8 Q77.4 60.4 83.25 55.3 Z" fill="url(#tail)" stroke="#D1ECFF" stroke-width=".4"/></g>
+</svg>

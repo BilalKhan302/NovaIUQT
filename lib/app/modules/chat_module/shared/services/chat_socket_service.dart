@@ -1,0 +1,229 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:web_socket_channel/io.dart';
+
+import 'package:iuqt/app/core/config/app_config.dart';
+import 'package:iuqt/app/core/network/network.dart';
+import 'package:iuqt/app/core/storage/storage_providers.dart';
+import 'package:iuqt/app/modules/auth_module/features/session/viewmodels/session_controller.dart';
+import '../models/ws_events.dart';
+import 'chat_store.dart';
+
+final chatSocketControllerProvider = Provider<ChatSocketController>((ref) {
+  final controller = ChatSocketController(ref);
+  ref.onDispose(controller.dispose);
+  ref.listen(sessionProvider, (previous, next) {
+    final status = next.value?.status;
+    if (status == SessionStatus.ready) {
+      final userId = next.value?.profile?.id;
+      if (userId != null && userId.isNotEmpty) {
+        unawaited(ref.read(chatStoreProvider).bindOwner(userId));
+      }
+      unawaited(controller.connect());
+    } else if (status == SessionStatus.signedOut) {
+      unawaited(controller.disconnect());
+      ref.read(chatStoreProvider).bindOwner(null);
+    }
+  }, fireImmediately: true);
+  return controller;
+});
+
+class ChatSocketController with WidgetsBindingObserver {
+  ChatSocketController(this._ref) {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  final Ref _ref;
+  final _events = StreamController<ServerWsEvent>.broadcast();
+  final _resumed = StreamController<void>.broadcast();
+  IOWebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _subscription;
+  Timer? _retryTimer;
+  bool _closed = false;
+  bool _suppress = false;
+  bool _reconnecting = false;
+  bool _opening = false;
+  int _attempt = 0;
+
+  Stream<ServerWsEvent> get events => _events.stream;
+  Stream<void> get resumed => _resumed.stream;
+  bool get isConnected => _channel != null && !_closed;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        unawaited(_onResume());
+      case AppLifecycleState.detached:
+        unawaited(disconnect());
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        break;
+    }
+  }
+
+  Future<void> connect() async {
+    if (_closed) _closed = false;
+    if (_channel != null || _opening) return;
+    final opened = await _open();
+    if (opened || _closed) return;
+    final refreshed = await _ref.read(tokenRefresherProvider).refresh();
+    if (_closed) return;
+    if (refreshed) {
+      final second = await _open();
+      if (second || _closed) return;
+    }
+    await _scheduleReconnect();
+  }
+
+  void sendText(String conversationId, String content) {
+    _send('message.send', {
+      'conversation_id': conversationId,
+      'content': content,
+    });
+  }
+
+  void sendImage(String conversationId, String mediaId) {
+    _send('message.send_image', {
+      'conversation_id': conversationId,
+      'media_id': mediaId,
+    });
+  }
+
+  void sendVideo(String conversationId, String mediaId) {
+    _send('message.send_video', {
+      'conversation_id': conversationId,
+      'media_id': mediaId,
+    });
+  }
+
+  void sendAudio(String conversationId, String mediaId, int? durationSeconds) {
+    _send('message.send_audio', {
+      'conversation_id': conversationId,
+      'media_id': mediaId,
+      'duration_seconds': ?durationSeconds,
+    });
+  }
+
+  void markRead(String conversationId, List<String> messageIds) {
+    _send('message.read', {
+      'conversation_id': conversationId,
+      'message_ids': messageIds,
+    });
+  }
+
+  Future<void> disconnect() async {
+    _closed = true;
+    _retryTimer?.cancel();
+    await _dropChannel();
+  }
+
+  Future<void> dispose() async {
+    WidgetsBinding.instance.removeObserver(this);
+    await _subscription?.cancel();
+    _subscription = null;
+    await disconnect();
+    await _events.close();
+    await _resumed.close();
+  }
+
+  Future<void> _onResume() async {
+    final status = _ref.read(sessionProvider).value?.status;
+    if (status != SessionStatus.ready || _closed) return;
+    if (!isConnected) {
+      await connect();
+    }
+    if (!_resumed.isClosed) _resumed.add(null);
+  }
+
+  Future<bool> _open() async {
+    if (_opening) return false;
+    _opening = true;
+    try {
+      final token = await _ref.read(secureStorageProvider).readAccessToken();
+      if (token == null || token.isEmpty || _closed) return false;
+      final uri = Uri.parse(
+        AppConfig.wsBaseUrl,
+      ).replace(queryParameters: {'token': token});
+      final socket = await WebSocket.connect(uri.toString());
+      if (_closed) {
+        await socket.close();
+        return false;
+      }
+      socket.pingInterval = const Duration(seconds: 54);
+      final channel = IOWebSocketChannel(socket);
+      _channel = channel;
+      _subscription = channel.stream.listen(
+        _onData,
+        onError: (_) => unawaited(_scheduleReconnect()),
+        onDone: () => unawaited(_scheduleReconnect()),
+      );
+      await channel.ready;
+      _attempt = 0;
+      return true;
+    } catch (_) {
+      await _dropChannel();
+      return false;
+    } finally {
+      _opening = false;
+    }
+  }
+
+  void _send(String type, Map<String, dynamic> data) {
+    final channel = _channel;
+    if (channel == null || _closed) return;
+    channel.sink.add(jsonEncode({'type': type, 'data': data}));
+  }
+
+  void _onData(dynamic raw) {
+    if (raw is! String) return;
+    try {
+      final decoded = jsonDecode(raw);
+      final map = decoded is Map<String, dynamic>
+          ? decoded
+          : decoded is Map
+          ? Map<String, dynamic>.from(decoded)
+          : null;
+      if (map == null || _events.isClosed) return;
+      final event = ServerWsEvent.parse(map);
+      if (event is ConnectionReadyEvent) _attempt = 0;
+      _events.add(event);
+    } catch (_) {
+      if (!_events.isClosed) {
+        _events.add(const UnknownWsEvent('invalid'));
+      }
+    }
+  }
+
+  Future<void> _scheduleReconnect() async {
+    if (_suppress || _closed || _events.isClosed || _reconnecting) return;
+    _reconnecting = true;
+    await _dropChannel();
+    _reconnecting = false;
+    if (_closed || _events.isClosed) return;
+    _attempt += 1;
+    final seconds = _attempt > 5 ? 30 : 1 << (_attempt - 1);
+    _retryTimer?.cancel();
+    _retryTimer = Timer(Duration(seconds: seconds), () {
+      unawaited(connect());
+    });
+  }
+
+  Future<void> _dropChannel() async {
+    _suppress = true;
+    final subscription = _subscription;
+    _subscription = null;
+    await subscription?.cancel();
+    final channel = _channel;
+    _channel = null;
+    try {
+      await channel?.sink.close();
+    } catch (_) {}
+    _suppress = false;
+  }
+}

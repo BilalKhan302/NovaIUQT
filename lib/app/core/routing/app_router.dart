@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../modules/auth_module/features/onboarding/views/onboarding_screen.dart';
+import '../../modules/auth_module/features/profile/views/profile_edit_screen.dart';
+import '../../modules/auth_module/features/profile/views/profile_screen.dart';
+import '../../modules/auth_module/features/profile/views/profile_setup_screen.dart';
+import '../../modules/auth_module/features/profile/views/settings_screen.dart';
+import '../../modules/auth_module/features/session/views/otp_screen.dart';
+import '../../modules/auth_module/features/session/views/phone_screen.dart';
+import '../../modules/auth_module/features/session/views/splash_screen.dart';
+import '../../modules/chat_module/features/messages/group/views/group_chat_screen.dart';
+import '../../modules/chat_module/features/messages/group/views/group_info_screen.dart';
+import '../../modules/chat_module/features/contacts/views/contacts_screen.dart';
+import '../../modules/chat_module/features/contacts/views/friend_info_screen.dart';
+import '../../modules/chat_module/features/scan/views/qr_code_screen.dart';
+import '../../modules/chat_module/features/scan/views/qr_result_screen.dart';
+import '../../modules/chat_module/features/scan/views/qr_scan_screen.dart';
+import '../../modules/chat_module/features/conversations/views/conversation_list_screen.dart';
+import '../../modules/chat_module/features/messages/individual/views/chat_screen.dart';
+import '../../modules/chat_module/features/messages/views/chat_media_viewer.dart';
+import '../../shared/widgets/home_shell.dart';
+import '../../shared/widgets/video_tab_screen.dart';
+import '../../shared/widgets/not_found_screen.dart';
+import 'app_routes.dart';
+import 'route_guards.dart';
+
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = RouterRefresh(ref);
+  ref.onDispose(refresh.dispose);
+  final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
+    initialLocation: AppRoutes.splash,
+    refreshListenable: refresh,
+    redirect: (context, state) => appRedirect(ref, state),
+    errorBuilder: (context, state) => const NotFoundScreen(),
+    routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.onboarding,
+        builder: (context, state) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.phone,
+        builder: (context, state) {
+          final register = state.uri.queryParameters['mode'] == 'register';
+          return PhoneScreen(register: register);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.otp,
+        builder: (context, state) => const OtpScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.profileSetup,
+        builder: (context, state) => const ProfileSetupScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return HomeShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.chats,
+                builder: (context, state) => const ConversationListScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.contacts,
+                builder: (context, state) => const ContactsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.video,
+                builder: (context, state) => const VideoTabScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.profile,
+                builder: (context, state) => const ProfileScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.settings,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.profileEdit,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const ProfileEditScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.mediaViewer,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => ChatMediaViewer(
+          mediaId: state.pathParameters['mediaId'] ?? '',
+          category: state.uri.queryParameters['category'] ?? 'image',
+          filePath: state.uri.queryParameters['file'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.conversation,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => ChatScreen(
+          conversationId: state.pathParameters['conversationId'] ?? '',
+          title: state.uri.queryParameters['title'],
+          peerId: state.uri.queryParameters['peer'],
+          imageUrl: state.uri.queryParameters['image'],
+          kind: state.uri.queryParameters['kind'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.groupInfo,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => GroupInfoScreen(
+          conversationId: state.pathParameters['conversationId'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.scan,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const QrScanScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.scanResult,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => QrResultScreen(
+          payload: state.uri.queryParameters['code'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.qrCode,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => QrCodeScreen(
+          payload: state.uri.queryParameters['payload'] ?? '',
+          title: state.uri.queryParameters['title'] ?? '',
+          subtitle: state.uri.queryParameters['subtitle'] ?? '',
+          imageUrl: state.uri.queryParameters['image'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.friendInfo,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => FriendInfoScreen(
+          userId: state.uri.queryParameters['id'] ?? '',
+          title: state.uri.queryParameters['title'] ?? '',
+          username: state.uri.queryParameters['username'],
+          imageUrl: state.uri.queryParameters['image'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.group,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const GroupChatScreen(),
+      ),
+      
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
