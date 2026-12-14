@@ -10,7 +10,7 @@ import 'package:iuqt/app/core/errors/app_failure.dart';
 import 'package:iuqt/app/core/storage/secure_storage_service.dart';
 import 'package:iuqt/app/core/storage/storage_providers.dart';
 import 'package:iuqt/app/core/utils/validators.dart';
-import 'package:iuqt/app/modules/auth_module/features/session/models/auth_models.dart';
+import 'package:iuqt/app/modules/chat_module/features/auth/session/models/auth_models.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/models/conversation_models.dart';
 import 'package:iuqt/app/shared/models/user_profile.dart';
 

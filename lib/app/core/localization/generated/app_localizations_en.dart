@@ -78,6 +78,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonDone => 'Done';
 
   @override
+  String get mediaSaved => 'Saved to your gallery';
+
+  @override
+  String get mediaSaveFailed => 'Could not save this file.';
+
+  @override
   String get commonOk => 'OK';
 
   @override
@@ -567,6 +573,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatGroupPickFriends => 'Choose friends';
 
   @override
+  String get chatSelectMembers => 'Select members';
+
+  @override
   String get chatGroupCreateAction => 'Create group';
 
   @override
@@ -580,44 +589,123 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatInfoPrivate => 'Chat info';
 
   @override
-  String get chatGroupNotice => 'Group notice';
+  String get chatGroupNotice => 'Group Notice';
 
   @override
   String get chatGroupNoticeHint => 'What this group is about';
 
   @override
-  String get chatGroupQrHint => 'Share a QR code for a quick join';
+  String get chatGroupQrHint => 'Share a QR code for quick join';
 
   @override
-  String get chatGroupMedia => 'Group media';
+  String get chatGroupMedia => 'Group Media';
 
   @override
   String get chatGroupMediaHint => 'Photos, videos and files';
 
   @override
-  String get chatSearchHistory => 'Search chat history';
+  String get chatPrivateMedia => 'Chat Media';
 
   @override
-  String get chatSearchHistoryHint => 'Find messages in this chat';
+  String get chatMediaImages => 'Images';
 
   @override
-  String get chatStorage => 'Storage management';
+  String get chatMediaVideos => 'Videos';
 
   @override
-  String get chatStorageHint => 'Clear messages saved on this device';
+  String get chatMediaAudios => 'Audios';
+
+  @override
+  String get chatMediaFiles => 'Files';
+
+  @override
+  String get chatMediaEmpty => 'Nothing saved here yet';
+
+  @override
+  String get chatSearchHistory => 'Search Chat History';
+
+  @override
+  String get chatSearchHistoryHint => 'Find messages, media and more';
+
+  @override
+  String get chatStorage => 'Storage Management';
+
+  @override
+  String get chatStorageHint => 'View usage and clear cache';
 
   @override
   String get chatClearHistory => 'Clear history';
 
   @override
   String get chatClearHistoryBody =>
-      'This removes cached messages on this phone. It does not delete them for other people.';
+      'These messages are removed for you, including ones the other person already read. They still have them. Later messages still appear.';
+
+  @override
+  String get chatReply => 'Reply';
+
+  @override
+  String get chatCopy => 'Copy';
+
+  @override
+  String get chatDeleteForMe => 'Delete for me';
+
+  @override
+  String get chatDeleteForMeBody =>
+      'This message is removed on this phone only. The other person still has it.';
+
+  @override
+  String get chatUnpin => 'Unpin';
+
+  @override
+  String get chatEdit => 'Edit';
+
+  @override
+  String get chatEditing => 'Editing';
+
+  @override
+  String get chatEdited => 'Edited';
+
+  @override
+  String get chatMessageDeleted => 'This message was deleted';
+
+  @override
+  String get chatReplyDeleted => 'Original message was deleted';
+
+  @override
+  String get chatDeleteForEveryone => 'Delete for everyone';
+
+  @override
+  String get chatDeleteMessageTitle => 'Delete message';
+
+  @override
+  String get chatDeleteChoiceBody =>
+      'Delete for me removes it on your phones. Delete for everyone removes it for the other person too.';
 
   @override
   String get chatMembers => 'Members';
 
   @override
-  String get chatViewMembers => 'View all';
+  String chatMemberHeading(int count) {
+    return 'Member ($count)';
+  }
+
+  @override
+  String get chatViewMembers => 'View All Members';
+
+  @override
+  String get chatViewFullMembers => 'View full members';
+
+  @override
+  String get chatShowFewerMembers => 'Show less';
+
+  @override
+  String get chatStickyOnTop => 'Sticky on Top';
+
+  @override
+  String get chatStickyHint => 'Keep this chat at the top of your chats';
+
+  @override
+  String get chatArchiveHint => 'Hide this chat until you search for it';
 
   @override
   String chatSelectedCount(int count) {
@@ -626,7 +714,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String chatAddMembersCount(int count) {
-    return 'Add members ($count)';
+    return 'Add Members ($count)';
   }
 
   @override
@@ -647,10 +735,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatQrSaved => 'QR image saved on this device';
 
   @override
-  String get chatGroupLeave => 'Leave group';
+  String get chatGroupLeave => 'Leave Group';
 
   @override
-  String get chatGroupAdd => 'Add members';
+  String get chatGroupAdd => 'Add Members';
 
   @override
   String get chatGroupRemove => 'Remove';
@@ -680,10 +768,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callRinging => 'Ringing';
 
   @override
+  String get callConnecting => 'Connecting';
+
+  @override
+  String get callAddAfterAnswer =>
+      'Wait until the other person joins before adding someone.';
+
+  @override
+  String get callShrink => 'Small screen';
+
+  @override
   String get callAccept => 'Accept';
 
   @override
   String get callDecline => 'Decline';
+
+  @override
+  String get callMinimize => 'Minimize';
+
+  @override
+  String get callReturn => 'Return to call';
 
   @override
   String get callEnd => 'End';
@@ -701,7 +805,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callCamera => 'Camera';
 
   @override
+  String get callFlip => 'Flip';
+
+  @override
   String get callAdd => 'Add';
+
+  @override
+  String get callAddPeople => 'Add to call';
+
+  @override
+  String get callAddEmpty => 'No one else to add';
 
   @override
   String get callEnded => 'Call ended';
@@ -912,6 +1025,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanInvalid => 'That code is not an IUQT friend or group.';
 
   @override
+  String get scanScannerTitle => 'QR Scanner';
+
+  @override
+  String get scanScannerSubtitle =>
+      'Scan a QR code to quickly open, chat, or add';
+
+  @override
+  String get scanPosition => 'Position the QR code within the frame';
+
+  @override
+  String get scanMyQr => 'My QR Code';
+
+  @override
+  String get scanAlbum => 'Album';
+
+  @override
+  String get scanNoQr => 'This image does not have a QR code.';
+
+  @override
+  String get authRegistered => 'Account created. Sign in to continue.';
+
+  @override
   String get scanUnknown => 'Unknown';
 
   @override
@@ -942,7 +1077,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanMyCode => 'My QR code';
 
   @override
-  String get scanGroupCode => 'Group QR code';
+  String get scanGroupCode => 'Group QR Code';
 
   @override
   String get authWelcomeWord => 'Welcome';
@@ -1050,4 +1185,348 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authHaveAccount => 'Already have an account?';
+
+  @override
+  String get chatPin => 'Pin';
+
+  @override
+  String get chatArchive => 'Archive';
+
+  @override
+  String get chatUnarchive => 'Unarchive';
+
+  @override
+  String get chatDelete => 'Delete';
+
+  @override
+  String get chatDeleteTitle => 'Delete this chat?';
+
+  @override
+  String get chatDeleteBody =>
+      'This removes the chat from your list and clears messages on this phone. The other person keeps the chat. It comes back when a new message arrives.';
+
+  @override
+  String get chatArchived => 'Archived';
+
+  @override
+  String get chatArchivedEmpty => 'No archived chats';
+
+  @override
+  String get chatJoinGroup => 'Join group';
+
+  @override
+  String get chatCallEveryone => 'Call everyone';
+
+  @override
+  String get chatCallSelected => 'Call selected';
+
+  @override
+  String callRemoteEnded(String name) {
+    return '$name ended the call';
+  }
+
+  @override
+  String callRemoteCancelled(String name) {
+    return '$name cancelled the call';
+  }
+
+  @override
+  String callRemoteDeclined(String name) {
+    return '$name declined the call';
+  }
+
+  @override
+  String get callRemoteEndedUnknown => 'The call ended';
+
+  @override
+  String get chatGroupCreateTitle => 'Create Group';
+
+  @override
+  String get chatGroupUpdateTitle => 'Update Group';
+
+  @override
+  String get chatGroupCreateButton => 'Create';
+
+  @override
+  String get chatGroupNameHint => 'Update your group name';
+
+  @override
+  String get chatGroupNoticeRules => 'Set a group announcement or rules';
+
+  @override
+  String get chatGroupBackground => 'Group Background';
+
+  @override
+  String get chatGroupBackgroundHint => 'Choose a chat background';
+
+  @override
+  String get chatGroupAlias => 'My Alias in Group';
+
+  @override
+  String get chatGroupAliasHint => 'Set your display name in this group';
+
+  @override
+  String get chatGroupAddMemberTitle => 'Add Member';
+
+  @override
+  String get chatGroupAddMemberHint => 'Add friends to this group';
+
+  @override
+  String get contactsGroupChat => 'Group Chat';
+
+  @override
+  String get contactsGroupChatHint => 'Create group';
+
+  @override
+  String get contactsNewFriends => 'New Friends';
+
+  @override
+  String get contactsNewFriendsHint => 'Add new friends';
+
+  @override
+  String get contactsFaceToFace => 'Create a Group Face to Face';
+
+  @override
+  String get contactsFaceToFaceHint => 'Join a group with friends nearby';
+
+  @override
+  String get contactsSearchChats => 'Search Chats';
+
+  @override
+  String get contactsRequestsTitle => 'Friend requests';
+
+  @override
+  String get friendInfoProfile => 'Profile';
+
+  @override
+  String get friendInfoProfileHint => 'Add alias, phone number, tag, remark';
+
+  @override
+  String get friendInfoMoments => 'Moments';
+
+  @override
+  String get friendInfoSendMessage => 'Send Message';
+
+  @override
+  String get friendInfoVideoCall => 'Video Call';
+
+  @override
+  String get friendInfoVoiceCall => 'Voice Call';
+
+  @override
+  String friendInfoId(String id) {
+    return 'ID: $id';
+  }
+
+  @override
+  String friendInfoRegion(String region) {
+    return 'Region: $region';
+  }
+
+  @override
+  String get friendInfoRegionUnknown => 'Unknown';
+
+  @override
+  String get contactsAddTitle => 'Add Contacts';
+
+  @override
+  String get contactsSearchAccount => 'Account/Mobile Number';
+
+  @override
+  String get contactsScanQr => 'Scan QR Code';
+
+  @override
+  String get contactsScanQrHint => 'Scan a friend\'s QR code';
+
+  @override
+  String get contactsMobile => 'Mobile Contacts';
+
+  @override
+  String get contactsMobileHint => 'Add from mobile';
+
+  @override
+  String contactsMyId(String id) {
+    return 'My IUQT ID: $id';
+  }
+
+  @override
+  String get contactsBlockUser => 'Block User';
+
+  @override
+  String get contactsBlockReport => 'Block & Report';
+
+  @override
+  String get contactsActionUnavailable =>
+      'Block and report are not available yet';
+
+  @override
+  String get featureNotReady => 'This is not available yet.';
+
+  @override
+  String get discoverCircleTitle => 'My circle of Friend';
+
+  @override
+  String get discoverCircleBody => 'Discover new friends';
+
+  @override
+  String get discoverWorldTitle => 'Global Community';
+
+  @override
+  String get discoverWorldBody => 'Connect with world';
+
+  @override
+  String get discoverMediaTitle => 'My Self Media';
+
+  @override
+  String get discoverMediaBody => 'View your media';
+
+  @override
+  String get discoverBottleTitle => 'Drift Bottle';
+
+  @override
+  String get discoverBottleBody => 'Find interesting content';
+
+  @override
+  String get discoverGameTitle => 'Game';
+
+  @override
+  String get discoverGameBody => 'Play exciting games';
+
+  @override
+  String get discoverToolsTitle => 'Tool Box';
+
+  @override
+  String get discoverToolsBody => 'More useful tools';
+
+  @override
+  String get discoverShop => 'Shop';
+
+  @override
+  String get discoverMallTitle => 'IU Mall';
+
+  @override
+  String get discoverMallBody => 'Shop your favorite items';
+
+  @override
+  String get mineTheme => 'Theme';
+
+  @override
+  String get mineThemeBody => 'Switch between light and dark mode';
+
+  @override
+  String get mineDiamonds => 'Diamonds';
+
+  @override
+  String get minePosts => 'My Posts';
+
+  @override
+  String get mineCard => 'Card';
+
+  @override
+  String get mineSupport => 'Support Center';
+
+  @override
+  String mineId(String id) {
+    return 'IUQT ID: $id';
+  }
+
+  @override
+  String mineGenderLine(String gender) {
+    return 'Gender: $gender';
+  }
+
+  @override
+  String get personalTitle => 'Personal Information';
+
+  @override
+  String get personalAvatar => 'Avatar';
+
+  @override
+  String get personalName => 'Name';
+
+  @override
+  String get personalArea => 'Area';
+
+  @override
+  String get personalNoAddress => 'No Address';
+
+  @override
+  String get personalPhone => 'Phone Number';
+
+  @override
+  String get personalUserId => 'IUQT ID';
+
+  @override
+  String get personalQr => 'My QR Code';
+
+  @override
+  String get personalSign => 'Sign';
+
+  @override
+  String get personalSignEmpty => 'Not set';
+
+  @override
+  String get profilePhotoCamera => 'Camera';
+
+  @override
+  String get profilePhotoGallery => 'Gallery';
+
+  @override
+  String get photoUpdated => 'Photo updated';
+
+  @override
+  String get settingsSecurity => 'Account Security';
+
+  @override
+  String get settingsMyInfo => 'My Information & Authorizations';
+
+  @override
+  String get settingsGeneral => 'General';
+
+  @override
+  String get settingsNotifications => 'Notifications';
+
+  @override
+  String get settingsFriendsPermissions => 'Friends Permissions';
+
+  @override
+  String get settingsStorage => 'Storage';
+
+  @override
+  String get settingsMore => 'More';
+
+  @override
+  String get settingsFeatures => 'Features';
+
+  @override
+  String get settingsChats => 'Chats';
+
+  @override
+  String get settingsCalls => 'Audio & Video Call';
+
+  @override
+  String get settingsChatHistory => 'Chat History Management';
+
+  @override
+  String get settingsOtherFeatures => 'Other Features';
+
+  @override
+  String get settingsHelp => 'Help & About';
+
+  @override
+  String get settingsFeedback => 'Help & Feedback';
+
+  @override
+  String get settingsAbout => 'About';
+
+  @override
+  String settingsVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get settingsSwitchAccount => 'Switch Account';
+
+  @override
+  String get settingsSearch => 'Search';
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -45,16 +46,43 @@ class ChatStore {
   Database? _database;
   Future<Database>? _opening;
   Future<void>? _claiming;
+  Future<void>? _binding;
+  final _readyWaiters = <Completer<void>>[];
   String? _ownerId;
 
   String? get ownerId => _ownerId;
 
-  Future<void> bindOwner(String? userId) async {
-    _ownerId = userId == null || userId.isEmpty ? null : userId;
-    final owner = _ownerId;
-    if (owner == null) return;
-    _claiming = _claimLegacy(owner);
-    await _claiming;
+  /// Completes after the signed-in account is attached to the local database.
+  /// Reads that happen before this miss every saved chat.
+  Future<void> get ready {
+    final binding = _binding;
+    if (binding != null) return binding;
+    final waiter = Completer<void>();
+    _readyWaiters.add(waiter);
+    return waiter.future;
+  }
+
+  Future<void> bindOwner(String? userId) {
+    final task = _bindOwner(userId);
+    _binding = task;
+    return task;
+  }
+
+  Future<void> _bindOwner(String? userId) async {
+    try {
+      _ownerId = userId == null || userId.isEmpty ? null : userId;
+      final owner = _ownerId;
+      if (owner != null) {
+        _claiming = _claimLegacy(owner);
+        await _claiming;
+      }
+    } finally {
+      final waiters = List<Completer<void>>.from(_readyWaiters);
+      _readyWaiters.clear();
+      for (final waiter in waiters) {
+        if (!waiter.isCompleted) waiter.complete();
+      }
+    }
   }
 
   Future<Database> _db() {
@@ -181,14 +209,426 @@ class ChatStore {
         (incoming == null ||
             incoming.createdAt == null ||
             last.createdAt!.isAfter(incoming.createdAt!));
-    if (callIsNewer) return item.copyWith(lastMessage: last);
-    if (incoming == null || (incoming.status != null && incoming.status!.isNotEmpty)) {
-      return item;
+    final ConversationSummary merged;
+    if (callIsNewer) {
+      merged = item.copyWith(lastMessage: last);
+    } else if (incoming == null ||
+        (incoming.status != null && incoming.status!.isNotEmpty)) {
+      merged = item;
+    } else if (last == null ||
+        last.messageId != incoming.messageId ||
+        last.status == null) {
+      merged = item;
+    } else {
+      merged = item.copyWith(lastMessage: incoming.copyWith(status: last.status));
     }
-    if (last == null || last.messageId != incoming.messageId || last.status == null) {
-      return item;
+    return _applyLocal(previous, merged);
+  }
+
+  ConversationSummary _applyLocal(
+    ConversationSummary previous,
+    ConversationSummary item,
+  ) {
+    final cleared = item.carriesLocalFlags
+        ? item.localClearedAt
+        : previous.localClearedAt;
+    final pinId = item.carriesLocalFlags
+        ? item.localPinnedMessageId
+        : previous.localPinnedMessageId;
+    final pinText = item.carriesLocalFlags
+        ? item.localPinnedPreview
+        : previous.localPinnedPreview;
+    final hidden = item.carriesLocalFlags
+        ? item.localHiddenMessageIds
+        : previous.localHiddenMessageIds;
+    final at = item.lastMessage?.createdAt;
+    final hidePreview = cleared != null && (at == null || !at.isAfter(cleared));
+    return item.copyWith(
+      carriesLocalFlags: true,
+      localClearedAt: cleared,
+      localPinnedMessageId: pinId,
+      localPinnedPreview: pinText,
+      clearLocalPin: pinId == null,
+      localHiddenMessageIds: hidden,
+      clearLastMessage: hidePreview,
+    );
+  }
+
+  Future<void> clearHistory(String conversationId) async {
+    final owner = _ownerId;
+    if (owner == null) return;
+    final cutoff = DateTime.now().toUtc();
+    final db = await _ready();
+    await db.transaction((txn) async {
+      await txn.delete(
+        'messages',
+        where: 'owner_id = ? AND conversation_id = ?',
+        whereArgs: [owner, conversationId],
+      );
+      await txn.delete(
+        'outbox',
+        where: 'owner_id = ? AND conversation_id = ?',
+        whereArgs: [owner, conversationId],
+      );
+      await txn.delete(
+        'media_cache',
+        where: 'owner_id = ? AND conversation_id = ?',
+        whereArgs: [owner, conversationId],
+      );
+      final rows = await txn.query(
+        'conversations',
+        where: 'owner_id = ? AND conversation_id = ?',
+        whereArgs: [owner, conversationId],
+        limit: 1,
+      );
+      if (rows.isEmpty) return;
+      final summary = ConversationSummary.fromJson(
+        jsonDecode(rows.first['payload']! as String) as Map<String, dynamic>,
+      );
+      final cleared = summary.copyWith(
+        carriesLocalFlags: true,
+        localClearedAt: cutoff,
+        clearLastMessage: true,
+        clearLocalPin: true,
+        localHiddenMessageIds: const [],
+      );
+      await txn.update(
+        'conversations',
+        {
+          'sort_at': '',
+          'payload': jsonEncode(cleared.toJson()),
+        },
+        where: 'owner_id = ? AND conversation_id = ?',
+        whereArgs: [owner, conversationId],
+      );
+    });
+    await saveCursor(conversationId, nextCursor: null, hasMore: false);
+  }
+
+  Future<void> hideMessage(String conversationId, String messageId) async {
+    final owner = _ownerId;
+    if (owner == null || messageId.isEmpty) return;
+    final db = await _ready();
+    var droppedPreview = false;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'messages',
+        where: 'owner_id = ? AND message_id = ?',
+        whereArgs: [owner, messageId],
+      );
+      await txn.delete(
+        'outbox',
+        where: 'owner_id = ? AND local_id = ?',
+        whereArgs: [owner, messageId],
+      );
+      final rows = await txn.query(
+        'conversations',
+        where: 'owner_id = ? AND conversation_id = ?',
+        whereArgs: [owner, conversationId],
+        limit: 1,
+      );
+      if (rows.isEmpty) return;
+      final summary = ConversationSummary.fromJson(
+        jsonDecode(rows.first['payload']! as String) as Map<String, dynamic>,
+      );
+      final hidden = {
+        ...summary.localHiddenMessageIds,
+        messageId,
+      }.toList();
+      final dropPin = summary.localPinnedMessageId == messageId;
+      droppedPreview = summary.lastMessage?.messageId == messageId;
+      final next = summary.copyWith(
+        carriesLocalFlags: true,
+        localHiddenMessageIds: hidden,
+        clearLocalPin: dropPin,
+        clearLastMessage: droppedPreview,
+      );
+      await txn.update(
+        'conversations',
+        {'payload': jsonEncode(next.toJson())},
+        where: 'owner_id = ? AND conversation_id = ?',
+        whereArgs: [owner, conversationId],
+      );
+    });
+    if (!droppedPreview) return;
+    final latest = await latestMessages(conversationId, 1);
+    if (latest.isEmpty) return;
+    final current = await conversation(conversationId);
+    if (current == null) return;
+    final message = latest.last;
+    await saveConversations([
+      current.copyWith(
+        carriesLocalFlags: true,
+        lastMessage: LastMessagePreview(
+          messageId: message.messageId,
+          messageType: message.messageType,
+          senderId: message.senderId,
+          content: message.content,
+          sender: message.sender,
+          createdAt: message.createdAt,
+          mediaId: message.mediaId,
+          durationSeconds: message.durationSeconds,
+          status: message.status,
+          edited: message.edited,
+          deleted: message.deleted,
+        ),
+      ),
+    ]);
+  }
+
+  /// Updates the text of one saved message and leaves its time and order alone.
+  Future<void> patchMessageEdit({
+    required String conversationId,
+    required String messageId,
+    required String content,
+    DateTime? editedAt,
+  }) async {
+    if (conversationId.isEmpty || messageId.isEmpty) return;
+    final rows = await conversationMessages(conversationId);
+    HistoryMessage? found;
+    for (final item in rows) {
+      if (item.messageId == messageId) found = item;
     }
-    return item.copyWith(lastMessage: incoming.copyWith(status: last.status));
+    if (found == null) {
+      await _patchLastPreview(
+        conversationId,
+        messageId,
+        content: content,
+        edited: true,
+      );
+      return;
+    }
+    await saveMessages([
+      _copyMessage(
+        found,
+        content: content,
+        edited: true,
+        editedAt: editedAt ?? found.editedAt ?? DateTime.now().toUtc(),
+      ),
+    ]);
+  }
+
+  /// Raises delivery ticks on saved rows and on the inbox preview.
+  Future<void> patchMessageStatus({
+    required String conversationId,
+    required List<String> messageIds,
+    required String status,
+  }) async {
+    if (conversationId.isEmpty || messageIds.isEmpty) return;
+    final ids = messageIds.toSet();
+    final rows = await conversationMessages(conversationId);
+    final changed = <HistoryMessage>[];
+    for (final item in rows) {
+      if (!ids.contains(item.messageId)) continue;
+      final next = mergeMessageStatus(item.status, status);
+      if (next == item.status) continue;
+      changed.add(_copyMessage(item, status: next));
+    }
+    if (changed.isNotEmpty) await saveMessages(changed);
+    final summary = await conversation(conversationId);
+    final last = summary?.lastMessage;
+    if (summary == null || last == null || !ids.contains(last.messageId)) return;
+    final next = mergeMessageStatus(last.status ?? '', status);
+    if (next == last.status) return;
+    await saveConversations([
+      summary.copyWith(
+        carriesLocalFlags: true,
+        lastMessage: last.copyWith(status: next),
+      ),
+    ]);
+  }
+
+  Future<void> patchPresence(
+    String userId, {
+    required bool online,
+    DateTime? lastSeenAt,
+  }) async {
+    if (userId.isEmpty) return;
+    final rows = await conversations();
+    final changed = <ConversationSummary>[];
+    for (final item in rows) {
+      final person = item.participant;
+      if (person == null || person.userId != userId) continue;
+      changed.add(
+        item.copyWith(
+          carriesLocalFlags: true,
+          participant: person.copyWith(
+            online: online,
+            lastSeenAt: lastSeenAt,
+            clearLastSeen: online,
+          ),
+        ),
+      );
+    }
+    if (changed.isNotEmpty) await saveConversations(changed);
+  }
+
+  Future<List<ConversationSummary>> setPeerCanMessage(
+    String userId,
+    bool canMessage,
+  ) async {
+    if (userId.isEmpty) return const [];
+    final rows = await conversations();
+    final changed = <ConversationSummary>[];
+    for (final item in rows) {
+      if (item.isGroup || item.participant?.userId != userId) continue;
+      if (item.canMessage == canMessage) continue;
+      changed.add(
+        item.copyWith(carriesLocalFlags: true, canMessage: canMessage),
+      );
+    }
+    if (changed.isNotEmpty) await saveConversations(changed);
+    return changed;
+  }
+
+  Future<void> _patchLastPreview(
+    String conversationId,
+    String messageId, {
+    String? content,
+    bool? edited,
+    bool? deleted,
+    bool clearContent = false,
+  }) async {
+    final summary = await conversation(conversationId);
+    final last = summary?.lastMessage;
+    if (summary == null || last == null || last.messageId != messageId) return;
+    await saveConversations([
+      summary.copyWith(
+        carriesLocalFlags: true,
+        lastMessage: last.copyWith(
+          content: content,
+          edited: edited,
+          deleted: deleted,
+          clearContent: clearContent,
+        ),
+      ),
+    ]);
+  }
+
+  Future<void> tombstoneMessages(
+    String conversationId,
+    List<String> messageIds,
+  ) async {
+    if (messageIds.isEmpty) return;
+    final ids = messageIds.toSet();
+    final rows = await conversationMessages(conversationId);
+    final changed = <HistoryMessage>[];
+    for (final item in rows) {
+      if (ids.contains(item.messageId)) {
+        changed.add(
+          _copyMessage(
+            item,
+            content: '',
+            url: null,
+            mediaId: null,
+            localPath: null,
+            durationSeconds: null,
+            deleted: true,
+            clearBody: true,
+          ),
+        );
+      } else if (item.replyToId != null && ids.contains(item.replyToId)) {
+        changed.add(_copyMessage(item, replyDeleted: true, clearReply: true));
+      }
+    }
+    if (changed.isNotEmpty) await saveMessages(changed);
+    final summary = await conversation(conversationId);
+    final last = summary?.lastMessage;
+    if (summary != null && last != null && ids.contains(last.messageId)) {
+      await saveConversations([
+        summary.copyWith(
+          carriesLocalFlags: true,
+          lastMessage: last.copyWith(content: '', deleted: true, clearContent: true),
+        ),
+      ]);
+    }
+  }
+
+  Future<void> patchSender(String userId, MessageSender sender) async {
+    final owner = _ownerId;
+    if (owner == null || userId.isEmpty) return;
+    final db = await _ready();
+    final rows = await db.query(
+      'messages',
+      columns: ['message_id', 'payload'],
+      where: 'owner_id = ?',
+      whereArgs: [owner],
+    );
+    final changed = <HistoryMessage>[];
+    for (final row in rows) {
+      final message = HistoryMessage.fromJson(
+        jsonDecode(row['payload']! as String) as Map<String, dynamic>,
+      );
+      if (message.senderId != userId) continue;
+      changed.add(_copyMessage(message, sender: sender));
+    }
+    if (changed.isNotEmpty) await saveMessages(changed);
+  }
+
+  Future<void> setPinnedMessage(
+    String conversationId, {
+    String? messageId,
+    String? preview,
+  }) async {
+    final current = await conversation(conversationId);
+    if (current == null) return;
+    final next = current.copyWith(
+      carriesLocalFlags: true,
+      localPinnedMessageId: messageId,
+      localPinnedPreview: preview,
+      clearLocalPin: messageId == null,
+    );
+    await saveConversations([next]);
+  }
+
+  Future<void> forgetConversation(String conversationId) async {
+    await clearThread(conversationId);
+    final owner = _ownerId;
+    if (owner == null) return;
+    final db = await _ready();
+    await db.delete(
+      'conversations',
+      where: 'owner_id = ? AND conversation_id = ?',
+      whereArgs: [owner, conversationId],
+    );
+    await db.delete(
+      'thread_cursors',
+      where: 'owner_id = ? AND conversation_id = ?',
+      whereArgs: [owner, conversationId],
+    );
+  }
+
+  Future<List<ConversationSummary>> patchParticipant(
+    String userId, {
+    String? username,
+    String? displayName,
+    String? profileImage,
+    bool clearImage = false,
+    String? nickname,
+    bool clearNickname = false,
+  }) async {
+    if (userId.isEmpty) return const [];
+    final rows = await conversations();
+    final changed = <ConversationSummary>[];
+    for (final item in rows) {
+      final person = item.participant;
+      if (person == null || person.userId != userId) continue;
+      changed.add(
+        item.copyWith(
+          carriesLocalFlags: true,
+          participant: person.copyWith(
+            username: username,
+            displayName: displayName,
+            profileImage: profileImage,
+            clearImage: clearImage,
+            nickname: nickname,
+            clearNickname: clearNickname,
+          ),
+        ),
+      );
+    }
+    if (changed.isNotEmpty) await saveConversations(changed);
+    return changed;
   }
 
   Future<void> clearThread(String conversationId) async {
@@ -264,6 +704,22 @@ class ChatStore {
     });
   }
 
+  Future<List<HistoryMessage>> conversationMessages(
+    String conversationId,
+  ) async {
+    final owner = _ownerId;
+    if (owner == null) return const [];
+    final db = await _ready();
+    final gate = await _gate(db, owner, conversationId);
+    final rows = await db.query(
+      'messages',
+      where: _visibleWhere(gate),
+      whereArgs: _visibleArgs(owner, conversationId, gate),
+      orderBy: 'created_at DESC, message_id DESC',
+    );
+    return _overlayMedia(db, _allowed(_decodeMessages(rows), gate));
+  }
+
   Future<List<HistoryMessage>> latestMessages(
     String conversationId,
     int limit,
@@ -271,14 +727,16 @@ class ChatStore {
     final owner = _ownerId;
     if (owner == null) return const [];
     final db = await _ready();
+    final gate = await _gate(db, owner, conversationId);
     final rows = await db.query(
       'messages',
-      where: 'owner_id = ? AND conversation_id = ?',
-      whereArgs: [owner, conversationId],
+      where: _visibleWhere(gate),
+      whereArgs: _visibleArgs(owner, conversationId, gate),
       orderBy: 'created_at DESC, message_id DESC',
-      limit: limit,
+      limit: limit * 3,
     );
-    final items = await _overlayMedia(db, _decodeMessages(rows));
+    final visible = _allowed(_decodeMessages(rows), gate).take(limit).toList();
+    final items = await _overlayMedia(db, visible);
     return _chronological(items);
   }
 
@@ -291,17 +749,24 @@ class ChatStore {
     final owner = _ownerId;
     if (owner == null) return const [];
     final db = await _ready();
+    final gate = await _gate(db, owner, conversationId);
     final stamp = createdAt.toUtc().toIso8601String();
     final rows = await db.query(
       'messages',
       where:
-          'owner_id = ? AND conversation_id = ? AND '
+          '${_visibleWhere(gate)} AND '
           '(created_at < ? OR (created_at = ? AND message_id < ?))',
-      whereArgs: [owner, conversationId, stamp, stamp, messageId ?? ''],
+      whereArgs: [
+        ..._visibleArgs(owner, conversationId, gate),
+        stamp,
+        stamp,
+        messageId ?? '',
+      ],
       orderBy: 'created_at DESC, message_id DESC',
-      limit: limit,
+      limit: limit * 3,
     );
-    final items = await _overlayMedia(db, _decodeMessages(rows));
+    final visible = _allowed(_decodeMessages(rows), gate).take(limit).toList();
+    final items = await _overlayMedia(db, visible);
     return _chronological(items);
   }
 
@@ -310,8 +775,12 @@ class ChatStore {
     if (owner == null || items.isEmpty) return;
     final db = await _ready();
     await db.transaction((txn) async {
+      final gates = <String, _MessageGate>{};
       for (final item in items) {
         if (item.messageId.isEmpty) continue;
+        final gate = gates[item.conversationId] ??=
+            await _gate(txn, owner, item.conversationId);
+        if (!gate.allows(item)) continue;
         final merged = await _mergeMessage(txn, owner, item);
         await txn.insert('messages', {
           'owner_id': owner,
@@ -416,6 +885,17 @@ class ChatStore {
     );
   }
 
+  static const inboxCursor = '__inbox__';
+
+  Future<void> saveInboxTotal(int total) {
+    return saveCursor(inboxCursor, nextCursor: '$total', hasMore: false);
+  }
+
+  Future<int?> readInboxTotal() async {
+    final cursor = await readCursor(inboxCursor);
+    return int.tryParse(cursor?.nextCursor ?? '');
+  }
+
   Future<void> saveCursor(
     String conversationId, {
     required String? nextCursor,
@@ -435,11 +915,13 @@ class ChatStore {
   Future<void> saveGroup(GroupResponse group) async {
     final owner = _ownerId;
     if (owner == null) return;
+    final previous = await this.group(group.id);
+    final merged = group.mergeProfiles(previous);
     final db = await _ready();
     await db.insert('groups', {
       'owner_id': owner,
-      'conversation_id': group.id,
-      'payload': jsonEncode(group.toJson()),
+      'conversation_id': merged.id,
+      'payload': jsonEncode(merged.toJson()),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
@@ -521,13 +1003,30 @@ class ChatStore {
     return _copyMessage(
       incoming,
       status: mergeMessageStatus(current.status, incoming.status),
-      content: incoming.content ?? current.content,
-      url: _filled(incoming.url) ?? current.url,
-      mediaId: _filled(incoming.mediaId) ?? current.mediaId,
-      localPath: _filled(incoming.localPath) ?? current.localPath,
-      durationSeconds: incoming.durationSeconds ?? current.durationSeconds,
+      content: incoming.deleted
+          ? incoming.content
+          : (incoming.content ?? current.content),
+      url: incoming.deleted ? null : (_filled(incoming.url) ?? current.url),
+      mediaId: incoming.deleted
+          ? null
+          : (_filled(incoming.mediaId) ?? current.mediaId),
+      localPath: incoming.deleted
+          ? null
+          : (_filled(incoming.localPath) ?? current.localPath),
+      durationSeconds: incoming.deleted
+          ? null
+          : (incoming.durationSeconds ?? current.durationSeconds),
       sender: incoming.sender ?? current.sender,
       createdAt: incoming.createdAt ?? current.createdAt,
+      replyToId: _filled(incoming.replyToId) ?? current.replyToId,
+      replyPreview: incoming.replyDeleted
+          ? null
+          : (_filled(incoming.replyPreview) ?? current.replyPreview),
+      replyType: _filled(incoming.replyType) ?? current.replyType,
+      replyDeleted: incoming.replyDeleted || current.replyDeleted,
+      edited: incoming.edited || current.edited,
+      editedAt: incoming.editedAt ?? current.editedAt,
+      deleted: incoming.deleted || current.deleted,
     );
   }
 
@@ -564,9 +1063,11 @@ class ChatStore {
         content: message.content,
         sender: message.sender,
         createdAt: message.createdAt,
-        mediaId: message.mediaId,
-        durationSeconds: message.durationSeconds,
+        mediaId: message.deleted ? null : message.mediaId,
+        durationSeconds: message.deleted ? null : message.durationSeconds,
         status: message.status,
+        edited: message.edited,
+        deleted: message.deleted,
       ),
     );
     await txn.update(
@@ -673,6 +1174,15 @@ HistoryMessage _copyMessage(
   int? durationSeconds,
   MessageSender? sender,
   DateTime? createdAt,
+  String? replyToId,
+  String? replyPreview,
+  String? replyType,
+  bool? replyDeleted,
+  bool? edited,
+  DateTime? editedAt,
+  bool? deleted,
+  bool clearBody = false,
+  bool clearReply = false,
 }) {
   return HistoryMessage(
     messageId: message.messageId,
@@ -681,15 +1191,73 @@ HistoryMessage _copyMessage(
     receiverId: message.receiverId,
     sender: sender ?? message.sender,
     messageType: message.messageType,
-    content: content ?? message.content,
+    content: clearBody ? content : (content ?? message.content),
     status: status ?? message.status,
     createdAt: createdAt ?? message.createdAt,
     cursor: message.cursor,
-    mediaId: mediaId ?? message.mediaId,
-    url: url ?? message.url,
-    durationSeconds: durationSeconds ?? message.durationSeconds,
-    localPath: localPath ?? message.localPath,
+    mediaId: clearBody ? null : (mediaId ?? message.mediaId),
+    url: clearBody ? null : (url ?? message.url),
+    durationSeconds: clearBody ? null : (durationSeconds ?? message.durationSeconds),
+    localPath: clearBody ? null : (localPath ?? message.localPath),
+    replyToId: replyToId ?? message.replyToId,
+    replyPreview: clearReply ? null : (replyPreview ?? message.replyPreview),
+    replyType: replyType ?? message.replyType,
+    replyDeleted: replyDeleted ?? message.replyDeleted,
+    edited: edited ?? message.edited,
+    editedAt: editedAt ?? message.editedAt,
+    deleted: deleted ?? message.deleted,
   );
+}
+
+class _MessageGate {
+  const _MessageGate({required this.clearedAt, required this.hidden});
+
+  final DateTime? clearedAt;
+  final Set<String> hidden;
+
+  bool allows(HistoryMessage message) {
+    if (hidden.contains(message.messageId)) return false;
+    final cutoff = clearedAt;
+    if (cutoff == null) return true;
+    final at = message.createdAt;
+    if (at == null) return false;
+    return at.isAfter(cutoff);
+  }
+}
+
+Future<_MessageGate> _gate(
+  DatabaseExecutor db,
+  String owner,
+  String conversationId,
+) async {
+  final rows = await db.query(
+    'conversations',
+    where: 'owner_id = ? AND conversation_id = ?',
+    whereArgs: [owner, conversationId],
+    limit: 1,
+  );
+  if (rows.isEmpty) return const _MessageGate(clearedAt: null, hidden: {});
+  final summary = ConversationSummary.fromJson(
+    jsonDecode(rows.first['payload']! as String) as Map<String, dynamic>,
+  );
+  return _MessageGate(
+    clearedAt: summary.localClearedAt,
+    hidden: summary.localHiddenMessageIds.toSet(),
+  );
+}
+
+String _visibleWhere(_MessageGate gate) {
+  if (gate.clearedAt == null) return 'owner_id = ? AND conversation_id = ?';
+  return 'owner_id = ? AND conversation_id = ? AND created_at > ?';
+}
+
+List<Object> _visibleArgs(String owner, String conversationId, _MessageGate gate) {
+  if (gate.clearedAt == null) return [owner, conversationId];
+  return [owner, conversationId, gate.clearedAt!.toUtc().toIso8601String()];
+}
+
+List<HistoryMessage> _allowed(List<HistoryMessage> items, _MessageGate gate) {
+  return [for (final item in items) if (gate.allows(item)) item];
 }
 
 String? _filled(String? value) {

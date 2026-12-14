@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:iuqt/app/core/errors/app_failure.dart';
-import 'package:iuqt/app/modules/auth_module/features/session/viewmodels/session_controller.dart';
+import 'package:iuqt/app/modules/chat_module/features/auth/session/viewmodels/session_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/contacts/apis/contact_repositories.dart';
 import 'package:iuqt/app/modules/chat_module/features/contacts/models/friend_models.dart';
 import 'package:iuqt/app/modules/chat_module/features/contacts/models/public_user.dart';
@@ -195,7 +195,7 @@ class ScanLookupController extends AsyncNotifier<ScanLookup> {
     if (current == null || me == null || current.groupId.isEmpty || current.busy) return;
     state = AsyncData(current.copyWith(busy: true, clearFailure: true));
     try {
-      final group = await ref.read(groupRepositoryProvider).addMembers(current.groupId, [me]);
+      final group = await ref.read(groupRepositoryProvider).join(current.groupId);
       final joined = group.canMessage && group.members.any((member) => member.userId == me);
       ref.invalidate(conversationListProvider);
       ref.invalidate(groupInfoProvider(group.id));

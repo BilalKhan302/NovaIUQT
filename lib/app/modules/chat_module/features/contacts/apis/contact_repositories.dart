@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/network/network.dart';
-import '../../../../auth_module/features/session/models/auth_models.dart';
+import '../../../../chat_module/features/auth/session/models/auth_models.dart';
 import '../models/friend_models.dart';
 import '../models/public_user.dart';
 import 'friend_api.dart';

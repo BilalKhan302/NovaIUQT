@@ -1,3 +1,4 @@
+import 'package:iuqt/app/core/config/app_config.dart';
 import 'package:iuqt/app/core/utils/json_parse.dart';
 
 class GroupMember {
@@ -5,17 +6,68 @@ class GroupMember {
     required this.userId,
     required this.role,
     this.joinedAt,
+    this.username,
+    this.displayName,
+    this.profileImage,
+    this.online = false,
+    this.lastSeenAt,
   });
 
   final String userId;
   final String role;
   final DateTime? joinedAt;
+  final String? username;
+  final String? displayName;
+  final String? profileImage;
+  final bool online;
+  final DateTime? lastSeenAt;
+
+  bool get hasName {
+    if (displayName != null && displayName!.isNotEmpty) return true;
+    return username != null && username!.isNotEmpty;
+  }
+
+  String get label {
+    if (displayName != null && displayName!.isNotEmpty) return displayName!;
+    if (username != null && username!.isNotEmpty) return username!;
+    return userId;
+  }
+
+  GroupMember withProfile(GroupMember? previous) {
+    if (previous == null) return this;
+    return GroupMember(
+      userId: userId,
+      role: role,
+      joinedAt: joinedAt ?? previous.joinedAt,
+      username: _kept(username, previous.username),
+      displayName: _kept(displayName, previous.displayName),
+      profileImage: _kept(profileImage, previous.profileImage),
+      online: online || previous.online,
+      lastSeenAt: lastSeenAt ?? previous.lastSeenAt,
+    );
+  }
+
+  String get imageUrl {
+    final path = profileImage;
+    if (path == null || path.isEmpty) return '';
+    if (path.startsWith('http')) return path;
+    if (path.startsWith('/')) return '${AppConfig.apiBaseUrl}$path';
+    return path;
+  }
 
   factory GroupMember.fromJson(Map<String, dynamic> json) {
+    final user = jsonMap(json['user']) ?? jsonMap(json['profile']);
+    String? field(String key) =>
+        jsonString(json[key]) ?? (user == null ? null : jsonString(user[key]));
     return GroupMember(
-      userId: jsonString(json['user_id']) ?? '',
+      userId: field('user_id') ?? jsonString(user?['id']) ?? '',
       role: jsonString(json['role']) ?? 'member',
       joinedAt: jsonDate(json['joined_at']),
+      username: field('username'),
+      displayName: field('display_name'),
+      profileImage: field('profile_image'),
+      online: jsonBool(json['online']) ?? jsonBool(user?['online']) ?? false,
+      lastSeenAt: jsonDate(json['last_seen_at']) ?? jsonDate(user?['last_seen_at']),
     );
   }
 
@@ -23,6 +75,11 @@ class GroupMember {
     'user_id': userId,
     'role': role,
     'joined_at': joinedAt?.toUtc().toIso8601String(),
+    'username': username,
+    'display_name': displayName,
+    'profile_image': profileImage,
+    'online': online,
+    'last_seen_at': lastSeenAt?.toUtc().toIso8601String(),
   };
 }
 
@@ -62,6 +119,34 @@ class GroupResponse {
   final bool created;
 
   bool get isAdmin => myRole == 'admin';
+
+  bool get membersNamed =>
+      members.isNotEmpty && members.every((item) => item.hasName);
+
+  GroupResponse mergeProfiles(GroupResponse? previous) {
+    if (previous == null) return this;
+    final incoming = members.isEmpty ? previous.members : members;
+    final prior = {for (final item in previous.members) item.userId: item};
+    return GroupResponse(
+      id: id,
+      type: type,
+      name: name.isEmpty ? previous.name : name,
+      description: description ?? previous.description,
+      imageMediaId: imageMediaId ?? previous.imageMediaId,
+      imageUrl: imageUrl ?? previous.imageUrl,
+      createdBy: createdBy ?? previous.createdBy,
+      members: [
+        for (final item in incoming) item.withProfile(prior[item.userId]),
+      ],
+      participants: participants.isEmpty ? previous.participants : participants,
+      myRole: myRole ?? previous.myRole,
+      canMessage: canMessage,
+      active: active,
+      createdAt: createdAt ?? previous.createdAt,
+      updatedAt: updatedAt ?? previous.updatedAt,
+      created: created,
+    );
+  }
 
   factory GroupResponse.fromJson(Map<String, dynamic> json) {
     final id = jsonString(json['id']) ?? jsonString(json['conversation_id']);
@@ -107,6 +192,12 @@ class GroupResponse {
     'updated_at': updatedAt?.toUtc().toIso8601String(),
     'created': created,
   };
+}
+
+String? _kept(String? next, String? previous) {
+  if (next != null && next.isNotEmpty) return next;
+  if (previous != null && previous.isNotEmpty) return previous;
+  return next;
 }
 
 class CreateGroupRequest {

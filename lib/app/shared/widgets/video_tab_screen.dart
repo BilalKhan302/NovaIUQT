@@ -10,7 +10,13 @@ class VideoTabScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.navVideo)),
+      resizeToAvoidBottomInset: false,
+      backgroundColor: const Color(0xFFF7F8FC),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF7F8FC),
+        foregroundColor: const Color(0xFF2A2158),
+        title: Text(l10n.navVideo),
+      ),
       body: FeatureNotice(
         icon: Icons.ondemand_video_outlined,
         title: l10n.videoTabTitle,

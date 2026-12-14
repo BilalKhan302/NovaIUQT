@@ -25,6 +25,10 @@ class ChatComposer extends StatefulWidget {
     required this.onPick,
     required this.onVoice,
     this.composerController,
+    this.replyText,
+    this.onCloseReply,
+    this.editText,
+    this.onCloseEdit,
     super.key,
   });
 
@@ -33,6 +37,10 @@ class ChatComposer extends StatefulWidget {
   final ValueChanged<String> onPick;
   final void Function(String path, int seconds) onVoice;
   final ChatComposerController? composerController;
+  final String? replyText;
+  final VoidCallback? onCloseReply;
+  final String? editText;
+  final VoidCallback? onCloseEdit;
 
   @override
   State<ChatComposer> createState() => _ChatComposerState();
@@ -159,6 +167,78 @@ class _ChatComposerState extends State<ChatComposer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (widget.editText != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(16.w, 8.h, 8.w, 0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.gradientViolet.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: const Border(
+                      left: BorderSide(color: AppColors.gradientViolet, width: 3),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(10.w, 8.h, 8.w, 8.h),
+                          child: Text(
+                            widget.editText!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.gradientViolet,
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: widget.onCloseEdit,
+                        icon: Icon(Icons.close, size: 18.r, color: const Color(0xFF8B93A7)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (widget.replyText != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(16.w, 8.h, 8.w, 0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.gradientViolet.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: const Border(
+                      left: BorderSide(color: AppColors.gradientViolet, width: 3),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(10.w, 8.h, 8.w, 8.h),
+                          child: Text(
+                            widget.replyText!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.gradientViolet,
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: widget.onCloseReply,
+                        icon: Icon(Icons.close, size: 18.r, color: const Color(0xFF8B93A7)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Padding(
               padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 8.h),
               child: Row(
@@ -308,6 +388,7 @@ class _ChatComposerState extends State<ChatComposer> {
                               ? AppColors.darkSurface
                               : Colors.white,
                           indicatorColor: AppColors.gradientViolet,
+                          iconColor: dark ? Colors.white : Colors.grey,
                           iconColorSelected: AppColors.gradientViolet,
                         ),
                         bottomActionBarConfig: const BottomActionBarConfig(
@@ -366,6 +447,9 @@ class _EmojiButton extends StatelessWidget {
                 '$_chatIcons/emoji_icom.svg',
                 width: iconSize,
                 height: iconSize,
+                colorFilter: dark
+                    ? const ColorFilter.mode(Colors.white, BlendMode.srcIn)
+                    : null,
               ),
             ),
           ),

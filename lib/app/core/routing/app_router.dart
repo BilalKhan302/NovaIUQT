@@ -2,24 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../modules/auth_module/features/onboarding/views/onboarding_screen.dart';
-import '../../modules/auth_module/features/profile/views/profile_edit_screen.dart';
-import '../../modules/auth_module/features/profile/views/profile_screen.dart';
-import '../../modules/auth_module/features/profile/views/profile_setup_screen.dart';
-import '../../modules/auth_module/features/profile/views/settings_screen.dart';
-import '../../modules/auth_module/features/session/views/otp_screen.dart';
-import '../../modules/auth_module/features/session/views/phone_screen.dart';
-import '../../modules/auth_module/features/session/views/splash_screen.dart';
+import '../../modules/chat_module/features/auth/onboarding/views/onboarding_screen.dart';
+import '../../modules/chat_module/features/auth/profile/views/profile_edit_screen.dart';
+import '../../modules/chat_module/features/auth/profile/views/mine_screen.dart';
+import '../../modules/chat_module/features/auth/profile/views/personal_information_screen.dart';
+import '../../modules/chat_module/features/discover/views/discover_screen.dart';
+import '../../modules/chat_module/features/auth/profile/views/profile_setup_screen.dart';
+import '../../modules/chat_module/features/auth/profile/views/settings_screen.dart';
+import '../../modules/chat_module/features/auth/session/views/otp_screen.dart';
+import '../../modules/chat_module/features/auth/session/views/phone_screen.dart';
+import '../../modules/chat_module/features/auth/session/views/splash_screen.dart';
 import '../../modules/chat_module/features/messages/group/views/group_chat_screen.dart';
 import '../../modules/chat_module/features/messages/group/views/group_info_screen.dart';
 import '../../modules/chat_module/features/contacts/views/contacts_screen.dart';
+import '../../modules/chat_module/features/contacts/views/friend_requests_screen.dart';
+import '../../modules/chat_module/features/contacts/views/new_friends_screen.dart';
 import '../../modules/chat_module/features/contacts/views/friend_info_screen.dart';
 import '../../modules/chat_module/features/scan/views/qr_code_screen.dart';
 import '../../modules/chat_module/features/scan/views/qr_result_screen.dart';
 import '../../modules/chat_module/features/scan/views/qr_scan_screen.dart';
 import '../../modules/chat_module/features/conversations/views/conversation_list_screen.dart';
 import '../../modules/chat_module/features/messages/individual/views/chat_screen.dart';
-import '../../modules/chat_module/features/messages/views/chat_media_viewer.dart';
+import '../../modules/chat_module/features/messages/individual/views/chat_media_viewer.dart';
 import '../../shared/widgets/home_shell.dart';
 import '../../shared/widgets/video_tab_screen.dart';
 import '../../shared/widgets/not_found_screen.dart';
@@ -50,7 +54,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.phone,
         builder: (context, state) {
           final register = state.uri.queryParameters['mode'] == 'register';
-          return PhoneScreen(register: register);
+          return PhoneScreen(
+            register: register,
+            accountCreated: state.uri.queryParameters['created'] == '1',
+          );
         },
       ),
       GoRoute(
@@ -77,8 +84,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.contacts,
-                builder: (context, state) => const ContactsScreen(),
+                path: AppRoutes.discover,
+                builder: (context, state) => const DiscoverScreen(),
               ),
             ],
           ),
@@ -94,11 +101,21 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.profile,
-                builder: (context, state) => const ProfileScreen(),
+                builder: (context, state) => const MineScreen(),
               ),
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.contacts,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const ContactsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.personalInfo,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const PersonalInformationScreen(),
       ),
       GoRoute(
         path: AppRoutes.settings,
@@ -145,9 +162,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.scanResult,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => QrResultScreen(
-          payload: state.uri.queryParameters['code'] ?? '',
-        ),
+        builder: (context, state) =>
+            QrResultScreen(payload: state.uri.queryParameters['code'] ?? ''),
       ),
       GoRoute(
         path: AppRoutes.qrCode,
@@ -160,6 +176,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: AppRoutes.newFriends,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const NewFriendsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.friendRequests,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const FriendRequestsScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.friendInfo,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => FriendInfoScreen(
@@ -167,6 +193,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           title: state.uri.queryParameters['title'] ?? '',
           username: state.uri.queryParameters['username'],
           imageUrl: state.uri.queryParameters['image'],
+          knownFriend: state.uri.queryParameters['friend'] == '1',
         ),
       ),
       GoRoute(
@@ -174,7 +201,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const GroupChatScreen(),
       ),
-      
     ],
   );
   ref.onDispose(router.dispose);

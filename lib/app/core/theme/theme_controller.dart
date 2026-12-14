@@ -13,11 +13,11 @@ class ThemeController extends Notifier<ThemeMode> {
   ThemeMode build() => ref.watch(preferencesServiceProvider).themeMode;
 
   Future<void> setPreference(ThemePreference preference) async {
-    await ref.read(preferencesServiceProvider).setThemePreference(preference);
     state = switch (preference) {
       ThemePreference.light => ThemeMode.light,
       ThemePreference.dark => ThemeMode.dark,
       ThemePreference.system => ThemeMode.system,
     };
+    await ref.read(preferencesServiceProvider).setThemePreference(preference);
   }
 }

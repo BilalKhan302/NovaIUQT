@@ -58,6 +58,10 @@ class GroupRepository {
     return guardApi(() => _api.removeMember(conversationId, userId));
   }
 
+  Future<GroupResponse> join(String conversationId) {
+    return guardApi(() => _api.join(conversationId));
+  }
+
   Future<GroupResponse> leave(String conversationId) {
     return guardApi(() => _api.leave(conversationId));
   }

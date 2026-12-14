@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:iuqt/app/core/errors/app_failure.dart';
+import 'package:iuqt/app/modules/chat_module/features/auth/session/viewmodels/session_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/models/conversation_models.dart';
+import 'package:iuqt/app/modules/chat_module/features/conversations/viewmodels/conversation_list_controller.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
 import '../apis/group_repository.dart';
 import '../models/group_models.dart';
@@ -77,10 +79,14 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
 
   @override
   Future<GroupResponse> build() async {
-    final cached = await ref.read(chatStoreProvider).group(conversationId);
+    final store = ref.read(chatStoreProvider);
+    final cached = await store.group(conversationId);
     if (cached != null) {
-      unawaited(_refresh());
-      return cached;
+      final named = cached.mergeProfiles(await _knownMembers());
+      if (named.membersNamed) {
+        unawaited(_refresh());
+        return named;
+      }
     }
     return _fetch();
   }
@@ -95,8 +101,76 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
   Future<void> _refresh() async {
     try {
       final group = await _fetch();
-      if (ref.mounted) state = AsyncData(group);
+      final named = group.mergeProfiles(await _knownMembers());
+      if (ref.mounted) state = AsyncData(named);
     } catch (_) {}
+  }
+
+  Future<GroupResponse> _knownMembers() async {
+    final people = <String, GroupMember>{};
+    void add(
+      String id, {
+      String? username,
+      String? displayName,
+      String? profileImage,
+    }) {
+      if (id.isEmpty) return;
+      final named =
+          (displayName != null && displayName.isNotEmpty) ||
+          (username != null && username.isNotEmpty);
+      if (!named) return;
+      final current = people[id];
+      people[id] = GroupMember(
+        userId: id,
+        role: 'member',
+        username: username ?? current?.username,
+        displayName: displayName ?? current?.displayName,
+        profileImage: profileImage ?? current?.profileImage,
+      );
+    }
+
+    final me = ref.read(sessionProvider).value?.profile;
+    if (me != null) {
+      add(
+        me.id,
+        username: me.username,
+        displayName: me.displayName,
+        profileImage: me.profileImage,
+      );
+    }
+    final summary = await ref.read(chatStoreProvider).conversation(conversationId);
+    final last = summary?.lastMessage?.sender;
+    if (last != null) {
+      add(
+        last.userId,
+        username: last.username,
+        displayName: last.displayName,
+        profileImage: last.profileImage,
+      );
+    }
+    final messages = await ref
+        .read(chatStoreProvider)
+        .latestMessages(conversationId, 80);
+    for (final message in messages) {
+      final sender = message.sender;
+      if (sender == null) continue;
+      add(
+        sender.userId,
+        username: sender.username,
+        displayName: sender.displayName,
+        profileImage: sender.profileImage,
+      );
+    }
+    return GroupResponse(
+      id: conversationId,
+      type: 'group',
+      name: '',
+      members: people.values.toList(),
+      participants: const [],
+      canMessage: false,
+      active: true,
+      created: false,
+    );
   }
 
   Future<AppFailure?> updateDetails(UpdateGroupRequest request) {
@@ -129,6 +203,10 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
     );
   }
 
+  Future<AppFailure?> join() {
+    return _run(() => ref.read(groupRepositoryProvider).join(conversationId));
+  }
+
   Future<AppFailure?> leave() {
     return _run(() => ref.read(groupRepositoryProvider).leave(conversationId));
   }
@@ -148,12 +226,17 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
   Future<void> _syncConversation(GroupResponse group) async {
     final store = ref.read(chatStoreProvider);
     final existing = await store.conversation(group.id);
+    final imageUrl = group.imageUrl != null && group.imageUrl!.isNotEmpty
+        ? group.imageUrl
+        : (group.imageMediaId != null && group.imageMediaId!.isNotEmpty
+              ? '/api/v1/media/${group.imageMediaId}'
+              : existing?.imageUrl);
     final summary =
         existing?.copyWith(
           name: group.name,
           description: group.description,
           imageMediaId: group.imageMediaId,
-          imageUrl: group.imageUrl,
+          imageUrl: imageUrl,
           membersCount: group.members.length,
           myRole: group.myRole,
           canMessage: group.canMessage,
@@ -164,12 +247,14 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
           name: group.name,
           description: group.description,
           imageMediaId: group.imageMediaId,
-          imageUrl: group.imageUrl,
+          imageUrl: imageUrl,
           membersCount: group.members.length,
           myRole: group.myRole,
           unreadCount: 0,
           canMessage: group.canMessage,
         );
     await store.saveConversations([summary]);
+    if (!ref.mounted) return;
+    ref.read(conversationListProvider.notifier).replaceSummary(summary);
   }
 }

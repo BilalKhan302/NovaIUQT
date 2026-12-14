@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart';
 
 import 'package:iuqt/app/core/errors/app_failure.dart';
-import 'package:iuqt/app/modules/auth_module/features/session/viewmodels/session_controller.dart';
+import 'package:iuqt/app/modules/chat_module/features/auth/session/viewmodels/session_controller.dart';
 import 'package:iuqt/app/modules/chat_module/shared/models/ws_events.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_socket_service.dart';
 import '../apis/call_repository.dart';
@@ -13,6 +13,13 @@ import '../models/call_log.dart';
 import '../models/call_models.dart';
 
 enum CallPhase { idle, outgoing, incoming, active, ended }
+
+class RemoteCallNotice {
+  const RemoteCallNotice({required this.kind, required this.name});
+
+  final String kind;
+  final String name;
+}
 
 class CallState {
   const CallState({
@@ -29,6 +36,8 @@ class CallState {
     this.connectedAt,
     this.remoteMuted = const {},
     this.remoteCamera = const {},
+    this.remoteNotice,
+    this.minimized = false,
   });
 
   final CallPhase phase;
@@ -44,6 +53,8 @@ class CallState {
   final DateTime? connectedAt;
   final Map<String, bool> remoteMuted;
   final Map<String, bool> remoteCamera;
+  final RemoteCallNotice? remoteNotice;
+  final bool minimized;
 
   bool get visible => phase != CallPhase.idle;
 
@@ -63,6 +74,9 @@ class CallState {
     bool clearConnected = false,
     Map<String, bool>? remoteMuted,
     Map<String, bool>? remoteCamera,
+    RemoteCallNotice? remoteNotice,
+    bool clearRemoteNotice = false,
+    bool? minimized,
   }) {
     return CallState(
       phase: phase ?? this.phase,
@@ -78,6 +92,8 @@ class CallState {
       connectedAt: clearConnected ? null : connectedAt ?? this.connectedAt,
       remoteMuted: remoteMuted ?? this.remoteMuted,
       remoteCamera: remoteCamera ?? this.remoteCamera,
+      remoteNotice: clearRemoteNotice ? null : remoteNotice ?? this.remoteNotice,
+      minimized: minimized ?? this.minimized,
     );
   }
 }
@@ -89,6 +105,7 @@ final callControllerProvider = NotifierProvider<CallController, CallState>(
 class CallController extends Notifier<CallState> {
   Room? room;
   StreamSubscription<ServerWsEvent>? _socketSub;
+  StreamSubscription<void>? _killSub;
   EventsListener<RoomEvent>? _roomEvents;
   Timer? _endTimer;
   var _reconnects = 0;
@@ -96,6 +113,7 @@ class CallController extends Notifier<CallState> {
   String? _closedCallId;
   String? _logConversationId;
   Room? _connectingRoom;
+  var _closedByMe = false;
 
   CallRepository get _repo => ref.read(callRepositoryProvider);
 
@@ -107,8 +125,14 @@ class CallController extends Notifier<CallState> {
     ref.listen(chatSocketControllerProvider, (previous, next) {
       _bindSocket(next);
     });
+    ref.listen(sessionProvider, (previous, next) {
+      final status = next.value?.status;
+      final signedOut = next.value == null || status == SessionStatus.signedOut;
+      if (signedOut && state.phase != CallPhase.idle) _dismissCall();
+    });
     ref.onDispose(() {
       _socketSub?.cancel();
+      _killSub?.cancel();
       _endTimer?.cancel();
       unawaited(_dropRoom());
     });
@@ -118,7 +142,9 @@ class CallController extends Notifier<CallState> {
 
   void _bindSocket(ChatSocketController socket) {
     _socketSub?.cancel();
+    _killSub?.cancel();
     _socketSub = socket.events.listen(_onSocket);
+    _killSub = socket.detached.listen((_) => endForAppKill());
   }
 
   Future<void> restore() async {
@@ -172,6 +198,7 @@ class CallController extends Notifier<CallState> {
     if (state.phase != CallPhase.idle && state.phase != CallPhase.ended) return;
     final ticket = _epoch;
     _closedCallId = null;
+    _closedByMe = false;
     _logConversationId = conversationId;
     state = CallState(
       phase: CallPhase.outgoing,
@@ -220,10 +247,12 @@ class CallController extends Notifier<CallState> {
     required String mediaMode,
     required String title,
     String? imageUrl,
+    List<String> inviteeIds = const [],
   }) async {
     if (state.phase != CallPhase.idle && state.phase != CallPhase.ended) return;
     final ticket = _epoch;
     _closedCallId = null;
+    _closedByMe = false;
     _logConversationId = conversationId;
     state = CallState(
       phase: CallPhase.outgoing,
@@ -237,6 +266,7 @@ class CallController extends Notifier<CallState> {
       final result = await _repo.startGroup(
         conversationId: conversationId,
         mediaMode: mediaMode,
+        inviteeIds: inviteeIds,
       );
       if (!_open(ticket)) {
         await _abandon(result.call, reason: 'cancelled');
@@ -276,17 +306,25 @@ class CallController extends Notifier<CallState> {
 
   Future<void> acceptIncoming() async {
     final call = state.call;
-    if (call == null || state.busy) return;
+    if (call == null || state.phase != CallPhase.incoming) return;
     final ticket = _epoch;
     final join = call.isGroup || call.midCallInvite || call.isActive;
-    state = state.copyWith(busy: true);
+    final video = call.isVideo;
+    final speaker = video || call.isGroup;
+    state = state.copyWith(
+      phase: CallPhase.active,
+      busy: false,
+      cameraOn: video,
+      speakerOn: speaker,
+      title: state.title.isEmpty ? _titleFor(call) : state.title,
+    );
     try {
       final result = join ? await _repo.join(call.id) : await _repo.accept(call.id);
       if (!_open(ticket)) {
         await _abandon(result.call, reason: 'cancelled', leave: true);
         return;
       }
-      state = state.copyWith(call: result.call, busy: false);
+      state = state.copyWith(call: result.call, cameraOn: result.call.isVideo);
       if (result.livekit != null) {
         final joined = await _connect(
           result.livekit!,
@@ -294,8 +332,13 @@ class CallController extends Notifier<CallState> {
           speaker: result.call.isVideo || call.isGroup,
           epoch: ticket,
         );
-        if (!_open(ticket) || !joined) return;
+        if (!_open(ticket)) return;
+        if (!joined) {
+          _finish(null);
+          return;
+        }
       }
+      if (!_open(ticket)) return;
       state = state.copyWith(
         phase: CallPhase.active,
         call: result.call,
@@ -324,10 +367,21 @@ class CallController extends Notifier<CallState> {
         ),
       );
     }
+    _closedByMe = true;
     _dismissCall();
     if (id != null && id.isNotEmpty) {
       unawaited(_endQuietly(() => _repo.decline(id)));
     }
+  }
+
+  void minimize() {
+    if (!ref.mounted || !state.visible || state.minimized) return;
+    state = state.copyWith(minimized: true);
+  }
+
+  void showCall() {
+    if (!ref.mounted || !state.visible || !state.minimized) return;
+    state = state.copyWith(minimized: false);
   }
 
   void hangUp() {
@@ -343,6 +397,7 @@ class CallController extends Notifier<CallState> {
             ? call.joinedCount <= 1 && state.phase != CallPhase.active
             : state.phase == CallPhase.outgoing || call.isRinging);
     final hint = _logConversationId ?? call?.conversationId;
+    _closedByMe = true;
     _dismissCall();
     if (call != null) {
       unawaited(
@@ -358,6 +413,27 @@ class CallController extends Notifier<CallState> {
         unawaited(_endCall(id, cancel: cancel, group: group));
       }
     }
+  }
+
+  void endForAppKill() {
+    final call = state.call;
+    final action = appKillCallAction(state);
+    if (call == null || action == null) return;
+    final id = call.id;
+    _closedByMe = true;
+    _dismissCall();
+    unawaited(_endQuietly(() async {
+      switch (action) {
+        case 'decline':
+          await _repo.decline(id);
+        case 'cancel':
+          await _repo.cancel(id);
+        case 'leave':
+          await _repo.leave(id);
+        default:
+          await _repo.end(id);
+      }
+    }));
   }
 
   Future<void> _endQuietly(Future<void> Function() action) async {
@@ -410,6 +486,62 @@ class CallController extends Notifier<CallState> {
     } catch (_) {}
   }
 
+  var _flippingCamera = false;
+  var frontCamera = true;
+
+  Future<void> flipCamera() async {
+    if (_flippingCamera) return;
+    final participant = room?.localParticipant;
+    if (participant == null) return;
+    LocalVideoTrack? camera;
+    for (final publication in participant.videoTrackPublications) {
+      final track = publication.track;
+      if (track is LocalVideoTrack && publication.source == TrackSource.camera) {
+        camera = track;
+        break;
+      }
+    }
+    if (camera == null) return;
+    final options = camera.currentOptions;
+    if (options is! CameraCaptureOptions) return;
+    _flippingCamera = true;
+    final nextFacing = options.cameraPosition.switched();
+    try {
+      final cameras = await Hardware.instance.videoInputs();
+      final currentId = options.deviceId ?? Hardware.instance.selectedVideoInput?.deviceId;
+      MediaDevice? next;
+      for (final device in cameras) {
+        if (device.deviceId.isEmpty || device.deviceId == currentId) continue;
+        if (_cameraLabel(device.label, nextFacing)) {
+          next = device;
+          break;
+        }
+      }
+      next ??= cameras.cast<MediaDevice?>().firstWhere(
+        (device) =>
+            device != null &&
+            device.deviceId.isNotEmpty &&
+            device.deviceId != currentId,
+        orElse: () => null,
+      );
+      if (next == null) {
+        await camera.setCameraPosition(nextFacing);
+      } else {
+        camera.currentOptions = options.copyWith(cameraPosition: nextFacing);
+        await camera.switchCamera(next.deviceId, fastSwitch: true);
+        Hardware.instance.selectedVideoInput = next;
+      }
+      _rememberFacing(nextFacing);
+    } catch (_) {
+      try {
+        await camera.setCameraPosition(nextFacing);
+        _rememberFacing(nextFacing);
+      } catch (_) {}
+    } finally {
+      _flippingCamera = false;
+    }
+  }
+
   Future<void> setSpeaker(bool enabled) async {
     state = state.copyWith(speakerOn: enabled);
     try {
@@ -417,13 +549,27 @@ class CallController extends Notifier<CallState> {
     } catch (_) {}
   }
 
+  void _rememberFacing(CameraPosition facing) {
+    frontCamera = facing == CameraPosition.front;
+    if (ref.mounted) {
+      state = state.copyWith(mediaRevision: state.mediaRevision + 1);
+    }
+  }
+
   Future<void> invite(List<String> userIds) async {
     final id = state.call?.id;
     if (id == null || userIds.isEmpty) return;
-    try {
-      final updated = await _repo.addParticipants(id, userIds);
-      if (ref.mounted) state = state.copyWith(call: updated);
-    } catch (_) {}
+    if (state.call?.isActive != true) await _refresh(id);
+    if (!ref.mounted) return;
+    if (state.call?.isActive != true) {
+      throw const AppFailure(
+        code: FailureCode.conflict,
+        serverMessage: 'call_not_active',
+      );
+    }
+    final updated = await _repo.addParticipants(id, userIds);
+    if (!ref.mounted || updated.id.isEmpty) return;
+    state = state.copyWith(call: updated);
   }
 
   Future<CallHistoryPage> history({String? filter, int offset = 0}) {
@@ -442,6 +588,7 @@ class CallController extends Notifier<CallState> {
       case 'call.incoming':
         if (state.phase == CallPhase.active || state.phase == CallPhase.outgoing) return;
         final incoming = CallRecord.fromIncoming(data);
+        _closedByMe = false;
         _logConversationId = incoming.conversationId ?? _logConversationId;
         state = CallState(
           phase: CallPhase.incoming,
@@ -525,7 +672,18 @@ class CallController extends Notifier<CallState> {
           _finish('busy');
           return;
         }
-        _dismissCall();
+        final who = state.title.trim();
+        final notice = _closedByMe
+            ? null
+            : RemoteCallNotice(
+                kind: switch (event.type) {
+                  'call.cancelled' => 'cancelled',
+                  'call.declined' => 'declined',
+                  _ => 'ended',
+                },
+                name: who,
+              );
+        _dismissCall(notice: notice);
     }
   }
 
@@ -565,9 +723,7 @@ class CallController extends Notifier<CallState> {
     if (!_open(ticket)) return false;
     await _dropRoom();
     if (!_open(ticket)) return false;
-    final next = Room(
-      roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
-    );
+    final next = Room(roomOptions: _callRoomOptions);
     _connectingRoom = next;
     _roomEvents = next.createListener()
       ..on<TrackSubscribedEvent>((_) => _bumpMedia())
@@ -713,13 +869,18 @@ class CallController extends Notifier<CallState> {
     });
   }
 
-  void _dismissCall() {
+  void clearRemoteNotice() {
+    if (state.remoteNotice == null) return;
+    state = state.copyWith(clearRemoteNotice: true);
+  }
+
+  void _dismissCall({RemoteCallNotice? notice}) {
     _epoch += 1;
     _endTimer?.cancel();
     final id = state.call?.id;
     if (id != null && id.isNotEmpty) _closedCallId = id;
-    if (ref.mounted && state.phase != CallPhase.idle) {
-      state = const CallState();
+    if (ref.mounted && (state.phase != CallPhase.idle || notice != null)) {
+      state = CallState(remoteNotice: notice);
     }
     final events = _roomEvents;
     _roomEvents = null;
@@ -747,6 +908,52 @@ class CallController extends Notifier<CallState> {
     }
     return '';
   }
+}
+
+const _callRoomOptions = RoomOptions(
+  adaptiveStream: true,
+  dynacast: true,
+  defaultCameraCaptureOptions: CameraCaptureOptions(
+    maxFrameRate: 30.0,
+    params: VideoParameters(
+      dimensions: VideoDimensionsPresets.h540_169,
+      encoding: VideoEncoding(maxBitrate: 700000, maxFramerate: 30),
+    ),
+  ),
+  defaultVideoPublishOptions: VideoPublishOptions(
+    simulcast: true,
+    degradationPreference: DegradationPreference.maintainFramerate,
+    videoEncoding: VideoEncoding(maxBitrate: 700000, maxFramerate: 30),
+    videoSimulcastLayers: [
+      VideoParameters(
+        dimensions: VideoDimensionsPresets.h360_169,
+        encoding: VideoEncoding(maxBitrate: 280000, maxFramerate: 30),
+      ),
+    ],
+    backupVideoCodec: BackupVideoCodec(enabled: false, simulcast: false),
+  ),
+);
+
+/// Action sent when the app is removed from recents during a call.
+String? appKillCallAction(CallState state) {
+  final call = state.call;
+  if (call == null || call.id.isEmpty) return null;
+  return switch (state.phase) {
+    CallPhase.incoming => 'decline',
+    CallPhase.outgoing => 'cancel',
+    CallPhase.active => call.isGroup ? 'leave' : 'end',
+    CallPhase.idle || CallPhase.ended => null,
+  };
+}
+
+bool _cameraLabel(String label, CameraPosition facing) {
+  final text = label.toLowerCase();
+  if (facing == CameraPosition.front) {
+    return text.contains('front') || text.contains('user') || text.contains('face');
+  }
+  return text.contains('back') ||
+      text.contains('rear') ||
+      text.contains('environment');
 }
 
 String jsonCallId(Map<String, dynamic> data) {

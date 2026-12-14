@@ -130,6 +130,10 @@ final dioProvider = Provider<Dio>((ref) {
   return dio;
 });
 
+abstract final class AccessTokenCache {
+  static String? value;
+}
+
 class AuthInterceptor extends Interceptor {
   AuthInterceptor({
     required Dio dio,
@@ -150,6 +154,7 @@ class AuthInterceptor extends Interceptor {
   ) async {
     if (!ApiPaths.skipsAccessToken(options.path)) {
       final token = await _store.readAccessToken();
+      AccessTokenCache.value = token;
       if (token != null && token.isNotEmpty) {
         options.headers['Authorization'] = 'Bearer $token';
       }

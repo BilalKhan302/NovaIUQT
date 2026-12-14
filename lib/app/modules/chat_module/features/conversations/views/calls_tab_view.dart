@@ -7,7 +7,7 @@ import '../../../../../core/errors/failure_message.dart';
 import '../../../../../core/extensions/context_extensions.dart';
 import '../../../../../core/widgets/app_widgets.dart';
 import '../../../../../core/widgets/brand_refresh_indicator.dart';
-import '../../../../auth_module/features/session/viewmodels/session_controller.dart';
+import '../../../../chat_module/features/auth/session/viewmodels/session_controller.dart';
 import '../../calling/viewmodels/call_history_controller.dart';
 import '../widgets/call_history_tile.dart';
 import '../widgets/conversation_skeleton.dart';
@@ -45,7 +45,19 @@ class CallsTabView extends ConsumerWidget {
         }
         return BrandRefreshIndicator(
           onRefresh: () => ref.read(callHistoryProvider.notifier).refresh(),
-          child: ListView.separated(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              final metrics = notification.metrics;
+              if (metrics.axis == Axis.vertical &&
+                  state.hasMore &&
+                  !state.loadingMore &&
+                  metrics.maxScrollExtent > 0 &&
+                  metrics.pixels >= metrics.maxScrollExtent - 280) {
+                ref.read(callHistoryProvider.notifier).loadMore();
+              }
+              return false;
+            },
+            child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
               4.w,
@@ -75,6 +87,7 @@ class CallsTabView extends ConsumerWidget {
               }
               return CallHistoryTile(call: items[index], me: me);
             },
+            ),
           ),
         );
       },

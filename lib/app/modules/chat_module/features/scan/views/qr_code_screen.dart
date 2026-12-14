@@ -6,10 +6,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:iuqt/app/core/extensions/context_extensions.dart';
 import 'package:iuqt/app/core/theme/app_colors.dart';
+import 'package:iuqt/app/modules/chat_module/features/scan/widgets/brand_qr.dart';
 import '../models/qr_payload.dart';
 import 'qr_widgets.dart';
 
@@ -135,11 +135,7 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
                       ),
                       child: Padding(
                         padding: EdgeInsets.all(16.w),
-                        child: QrImageView(
-                          data: widget.payload,
-                          size: 220.r,
-                          backgroundColor: Colors.white,
-                        ),
+                        child: BrandQr(data: widget.payload, size: 220.r),
                       ),
                     ),
                   ),

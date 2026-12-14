@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,5 +55,49 @@ class PreferencesService {
 
   Future<void> setOnboardingComplete(bool value) {
     return _preferences.setBool(StorageKeys.onboardingComplete, value);
+  }
+
+  /// Conversation id → last message id at the time the chat was deleted locally.
+  Map<String, String> get hiddenChats {
+    final raw = _preferences.getString(StorageKeys.hiddenChats);
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return const {};
+      return {
+        for (final entry in decoded.entries)
+          if (entry.key is String && entry.value is String)
+            entry.key as String: entry.value as String,
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> setHiddenChats(Map<String, String> chats) {
+    return _preferences.setString(StorageKeys.hiddenChats, jsonEncode(chats));
+  }
+
+  Map<String, dynamic>? get cachedProfile {
+    final raw = _preferences.getString(StorageKeys.cachedProfile);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return decoded.map((key, value) => MapEntry(key.toString(), value));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setCachedProfile(Map<String, dynamic> profile) {
+    return _preferences.setString(
+      StorageKeys.cachedProfile,
+      jsonEncode(profile),
+    );
+  }
+
+  Future<void> clearCachedProfile() {
+    return _preferences.remove(StorageKeys.cachedProfile);
   }
 }

@@ -10,18 +10,22 @@ class ChatListHeader extends StatelessWidget {
     required this.topInset,
     required this.tab,
     required this.search,
+    required this.searchFocus,
     required this.onSearch,
     required this.onTab,
     required this.onPlus,
+    this.requestCount = 0,
     super.key,
   });
 
   final double topInset;
   final ChatListTab tab;
   final TextEditingController search;
+  final FocusNode searchFocus;
   final VoidCallback onSearch;
   final ValueChanged<ChatListTab> onTab;
   final VoidCallback onPlus;
+  final int requestCount;
 
   @override
   Widget build(BuildContext context) {
@@ -60,24 +64,57 @@ class ChatListHeader extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Material(
-                      color: chatPlus,
-                      shape: const CircleBorder(),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: onPlus,
-                        child: SizedBox(
-                          width: 36.r,
-                          height: 36.r,
-                          child: Center(
-                            child: SvgPicture.asset(
-                              '$chatListIcons/plus_icon.svg',
-                              width: 14.r,
-                              height: 14.r,
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Material(
+                          color: chatPlus,
+                          shape: const CircleBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: onPlus,
+                            child: SizedBox(
+                              width: 36.r,
+                              height: 36.r,
+                              child: Center(
+                                child: SvgPicture.asset(
+                                  '$chatListIcons/plus_icon.svg',
+                                  width: 14.r,
+                                  height: 14.r,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                        if (requestCount > 0)
+                          Positioned(
+                            right: -4,
+                            top: -4,
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 4.w,
+                                vertical: 1.h,
+                              ),
+                              constraints: BoxConstraints(
+                                minWidth: 16.r,
+                                minHeight: 16.r,
+                              ),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFF3B30),
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                requestCount > 99 ? '99+' : '$requestCount',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9.sp,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -85,6 +122,7 @@ class ChatListHeader extends StatelessWidget {
               SizedBox(height: 14.h),
               TextField(
                 controller: search,
+                focusNode: searchFocus,
                 onChanged: (_) => onSearch(),
                 cursorColor: chatPurple,
                 style: TextStyle(color: chatInk, fontSize: 15.sp),
@@ -105,6 +143,19 @@ class ChatListHeader extends StatelessWidget {
                     minWidth: 44.w,
                     minHeight: 40.h,
                   ),
+                  suffixIcon: search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            search.clear();
+                            onSearch();
+                          },
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: chatInk,
+                            size: 20.r,
+                          ),
+                        ),
                   filled: true,
                   fillColor: Colors.white,
                   isDense: true,

@@ -7,6 +7,7 @@ class ConversationParticipant {
     this.username,
     this.displayName,
     this.profileImage,
+    this.nickname,
     this.online,
     this.lastSeenAt,
   });
@@ -15,12 +16,15 @@ class ConversationParticipant {
   final String? username;
   final String? displayName;
   final String? profileImage;
+  final String? nickname;
   final bool? online;
   final DateTime? lastSeenAt;
 
-  String get label => (displayName != null && displayName!.isNotEmpty)
-      ? displayName!
-      : (username ?? userId);
+  String get label {
+    if (nickname != null && nickname!.isNotEmpty) return nickname!;
+    if (displayName != null && displayName!.isNotEmpty) return displayName!;
+    return username ?? userId;
+  }
 
   factory ConversationParticipant.fromJson(Map<String, dynamic> json) {
     return ConversationParticipant(
@@ -28,21 +32,29 @@ class ConversationParticipant {
       username: jsonString(json['username']),
       displayName: jsonString(json['display_name']),
       profileImage: jsonString(json['profile_image']),
+      nickname: jsonString(json['nickname']),
       online: jsonBool(json['online']),
       lastSeenAt: jsonDate(json['last_seen_at']),
     );
   }
 
   ConversationParticipant copyWith({
+    String? username,
+    String? displayName,
+    String? profileImage,
+    String? nickname,
     bool? online,
     DateTime? lastSeenAt,
     bool clearLastSeen = false,
+    bool clearNickname = false,
+    bool clearImage = false,
   }) {
     return ConversationParticipant(
       userId: userId,
-      username: username,
-      displayName: displayName,
-      profileImage: profileImage,
+      username: username ?? this.username,
+      displayName: displayName ?? this.displayName,
+      profileImage: clearImage ? null : (profileImage ?? this.profileImage),
+      nickname: clearNickname ? null : (nickname ?? this.nickname),
       online: online ?? this.online,
       lastSeenAt: clearLastSeen ? null : (lastSeenAt ?? this.lastSeenAt),
     );
@@ -53,6 +65,7 @@ class ConversationParticipant {
     'username': username,
     'display_name': displayName,
     'profile_image': profileImage,
+    'nickname': nickname,
     'online': online,
     'last_seen_at': lastSeenAt?.toUtc().toIso8601String(),
   };
@@ -69,6 +82,8 @@ class LastMessagePreview {
     this.mediaId,
     this.durationSeconds,
     this.status,
+    this.edited = false,
+    this.deleted = false,
   });
 
   final String messageId;
@@ -80,11 +95,19 @@ class LastMessagePreview {
   final String? mediaId;
   final int? durationSeconds;
   final String? status;
+  final bool edited;
+  final bool deleted;
 
-  LastMessagePreview copyWith({String? status}) {
+  LastMessagePreview copyWith({
+    String? status,
+    String? content,
+    bool? edited,
+    bool? deleted,
+    bool clearContent = false,
+  }) {
     return LastMessagePreview(
       messageId: messageId,
-      content: content,
+      content: clearContent ? '' : (content ?? this.content),
       messageType: messageType,
       senderId: senderId,
       sender: sender,
@@ -92,6 +115,8 @@ class LastMessagePreview {
       mediaId: mediaId,
       durationSeconds: durationSeconds,
       status: status ?? this.status,
+      edited: edited ?? this.edited,
+      deleted: deleted ?? this.deleted,
     );
   }
 
@@ -107,6 +132,8 @@ class LastMessagePreview {
       mediaId: jsonString(json['media_id']),
       durationSeconds: jsonInt(json['duration_seconds']),
       status: jsonString(json['status']),
+      edited: jsonBool(json['edited']) ?? false,
+      deleted: jsonBool(json['deleted']) ?? false,
     );
   }
 
@@ -120,6 +147,8 @@ class LastMessagePreview {
     'media_id': mediaId,
     'duration_seconds': durationSeconds,
     if (status != null) 'status': status,
+    'edited': edited,
+    'deleted': deleted,
   };
 }
 
@@ -137,6 +166,13 @@ class ConversationSummary {
     this.imageUrl,
     this.membersCount,
     this.myRole,
+    this.pinned = false,
+    this.archived = false,
+    this.localClearedAt,
+    this.localPinnedMessageId,
+    this.localPinnedPreview,
+    this.localHiddenMessageIds = const [],
+    this.carriesLocalFlags = false,
   });
 
   final String conversationId;
@@ -151,6 +187,13 @@ class ConversationSummary {
   final String? imageUrl;
   final int? membersCount;
   final String? myRole;
+  final bool pinned;
+  final bool archived;
+  final DateTime? localClearedAt;
+  final String? localPinnedMessageId;
+  final String? localPinnedPreview;
+  final List<String> localHiddenMessageIds;
+  final bool carriesLocalFlags;
 
   bool get isGroup => type == 'group';
 
@@ -177,6 +220,16 @@ class ConversationSummary {
       imageUrl: jsonString(json['image_url']),
       membersCount: jsonInt(json['members_count']),
       myRole: jsonString(json['my_role']),
+      pinned: jsonBool(json['pinned']) ?? false,
+      archived: jsonBool(json['archived']) ?? false,
+      localClearedAt: jsonDate(json['local_cleared_at']),
+      localPinnedMessageId: jsonString(json['local_pinned_message_id']),
+      localPinnedPreview: jsonString(json['local_pinned_preview']),
+      localHiddenMessageIds: jsonStringList(json['local_hidden_message_ids']),
+      carriesLocalFlags:
+          json.containsKey('local_cleared_at') ||
+          json.containsKey('local_pinned_message_id') ||
+          json.containsKey('local_hidden_message_ids'),
     );
   }
 
@@ -191,7 +244,15 @@ class ConversationSummary {
     String? imageUrl,
     int? membersCount,
     String? myRole,
+    bool? pinned,
+    bool? archived,
     bool clearLastMessage = false,
+    DateTime? localClearedAt,
+    String? localPinnedMessageId,
+    String? localPinnedPreview,
+    List<String>? localHiddenMessageIds,
+    bool? carriesLocalFlags,
+    bool clearLocalPin = false,
   }) {
     return ConversationSummary(
       conversationId: conversationId,
@@ -206,6 +267,17 @@ class ConversationSummary {
       imageUrl: imageUrl ?? this.imageUrl,
       membersCount: membersCount ?? this.membersCount,
       myRole: myRole ?? this.myRole,
+      pinned: pinned ?? this.pinned,
+      archived: archived ?? this.archived,
+      localClearedAt: localClearedAt ?? this.localClearedAt,
+      localPinnedMessageId: clearLocalPin
+          ? null
+          : (localPinnedMessageId ?? this.localPinnedMessageId),
+      localPinnedPreview: clearLocalPin
+          ? null
+          : (localPinnedPreview ?? this.localPinnedPreview),
+      localHiddenMessageIds: localHiddenMessageIds ?? this.localHiddenMessageIds,
+      carriesLocalFlags: carriesLocalFlags ?? this.carriesLocalFlags,
     );
   }
 
@@ -222,6 +294,12 @@ class ConversationSummary {
     'image_url': imageUrl,
     'members_count': membersCount,
     'my_role': myRole,
+    'pinned': pinned,
+    'archived': archived,
+    'local_cleared_at': localClearedAt?.toUtc().toIso8601String(),
+    'local_pinned_message_id': localPinnedMessageId,
+    'local_pinned_preview': localPinnedPreview,
+    'local_hidden_message_ids': localHiddenMessageIds,
   };
 }
 

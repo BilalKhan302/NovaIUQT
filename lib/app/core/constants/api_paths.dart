@@ -42,8 +42,17 @@ abstract final class ApiPaths {
 
   static String media(String mediaId) => '/api/v1/media/$mediaId';
 
+  static String conversation(String conversationId) =>
+      '/api/v1/chat/conversations/$conversationId';
+
   static String messages(String conversationId) =>
       '/api/v1/chat/conversations/$conversationId/messages';
+
+  static String deleteMessages(String conversationId) =>
+      '/api/v1/chat/conversations/$conversationId/messages/delete';
+
+  static String editMessage(String conversationId, String messageId) =>
+      '/api/v1/chat/conversations/$conversationId/messages/$messageId';
 
   static String mediaMessage(String conversationId) =>
       '/api/v1/chat/conversations/$conversationId/messages/media';
@@ -62,6 +71,17 @@ abstract final class ApiPaths {
 
   static String groupLeave(String conversationId) =>
       '/api/v1/chat/groups/$conversationId/leave';
+
+  static String groupJoin(String conversationId) =>
+      '/api/v1/chat/groups/$conversationId/join';
+
+  static String conversationPin(String conversationId) =>
+      '/api/v1/chat/conversations/$conversationId/pin';
+
+  static String conversationArchive(String conversationId) =>
+      '/api/v1/chat/conversations/$conversationId/archive';
+
+  static const archivedConversations = '/api/v1/chat/conversations/archived';
 
   static String call(String callId) => '/api/v1/calls/$callId';
 

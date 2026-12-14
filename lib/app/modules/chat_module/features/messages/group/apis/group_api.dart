@@ -61,6 +61,13 @@ class GroupApi {
     return GroupResponse.fromJson(response.data ?? {});
   }
 
+  Future<GroupResponse> join(String conversationId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiPaths.groupJoin(conversationId),
+    );
+    return GroupResponse.fromJson(response.data ?? {});
+  }
+
   Future<GroupResponse> leave(String conversationId) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiPaths.groupLeave(conversationId),

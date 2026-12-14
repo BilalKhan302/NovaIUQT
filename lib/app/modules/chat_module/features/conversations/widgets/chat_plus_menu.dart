@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../../core/extensions/context_extensions.dart';
+import '../../../../../core/theme/tone.dart';
 import 'chat_list_style.dart';
 
 class ChatPlusMenu extends StatelessWidget {
@@ -10,19 +11,21 @@ class ChatPlusMenu extends StatelessWidget {
     required this.onCreateGroup,
     required this.onContacts,
     required this.onScan,
+    this.requestCount = 0,
     super.key,
   });
 
   final VoidCallback onCreateGroup;
   final VoidCallback onContacts;
   final VoidCallback onScan;
+  final int requestCount;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final arrow = 10.r;
     return Material(
-      color: Colors.white,
+      color: toneCard(context),
       elevation: 10,
       shadowColor: Colors.black.withValues(alpha: 0.16),
       shape: _MenuBubbleBorder(arrowHeight: arrow, radius: 22.r),
@@ -44,6 +47,7 @@ class ChatPlusMenu extends StatelessWidget {
                 color: const Color(0xFFB44CFF),
                 asset: '$chatListIcons/contact_icon.svg',
                 label: l10n.navContacts,
+                count: requestCount,
                 onTap: onContacts,
               ),
               const Divider(height: 1, color: Color(0xFFE8EAF0)),
@@ -107,12 +111,14 @@ class _MenuRow extends StatelessWidget {
     required this.asset,
     required this.label,
     required this.onTap,
+    this.count = 0,
   });
 
   final Color color;
   final String asset;
   final String label;
   final VoidCallback onTap;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
@@ -134,12 +140,30 @@ class _MenuRow extends StatelessWidget {
               child: Text(
                 label,
                 style: TextStyle(
-                  color: chatInk,
+                  color: toneInk(context, chatInk),
                   fontSize: 16.sp,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
+            if (count > 0)
+              Container(
+                constraints: BoxConstraints(minWidth: 18.r, minHeight: 18.r),
+                padding: EdgeInsets.symmetric(horizontal: 5.w),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE5484D),
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

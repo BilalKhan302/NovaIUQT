@@ -1,4 +1,4 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:iuqt/app/core/widgets/cached_user_image.dart';
 import 'package:flutter/material.dart';
 
 import '../models/qr_payload.dart';
@@ -17,7 +17,7 @@ class ScanAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: const Color(0xFFE8EEF5),
-      backgroundImage: resolved.startsWith('http') ? CachedNetworkImageProvider(resolved) : null,
+      backgroundImage: resolved.startsWith('http') ? cachedUserImage(resolved) : null,
       child: resolved.startsWith('http')
           ? null
           : Text(letter, style: TextStyle(fontSize: radius * 0.7, color: const Color(0xFF1C2430))),

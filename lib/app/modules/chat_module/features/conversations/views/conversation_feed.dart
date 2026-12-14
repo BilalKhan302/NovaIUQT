@@ -36,12 +36,22 @@ class ConversationFeed extends ConsumerWidget {
         onRetry: () => ref.read(conversationListProvider.notifier).refresh(),
       ),
       data: (state) {
+        final archivedItems =
+            ref.watch(archivedChatsProvider).asData?.value ??
+            const <ConversationSummary>[];
+        final archivedHits = query.isEmpty
+            ? const <ConversationSummary>[]
+            : ([
+                for (final item in archivedItems)
+                  if ((!groupsOnly || item.isGroup) && _matches(item, query))
+                    item,
+              ]..sort(compareInbox));
         final items = [
           for (final item in state.items)
             if (!groupsOnly || item.isGroup)
               if (_matches(item, query)) item,
         ];
-        if (items.isEmpty) {
+        if (items.isEmpty && archivedHits.isEmpty) {
           return FeatureNotice(
             icon: Icons.forum_outlined,
             title: groupsOnly ? l10n.chatGroupsEmpty : l10n.chatEmptyTitle,
@@ -51,7 +61,19 @@ class ConversationFeed extends ConsumerWidget {
         return BrandRefreshIndicator(
           onRefresh: () =>
               ref.read(conversationListProvider.notifier).refresh(),
-          child: ListView.separated(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              final metrics = notification.metrics;
+              if (metrics.axis == Axis.vertical &&
+                  state.hasMore &&
+                  !state.loadingMore &&
+                  metrics.maxScrollExtent > 0 &&
+                  metrics.pixels >= metrics.maxScrollExtent - 280) {
+                ref.read(conversationListProvider.notifier).loadMore();
+              }
+              return false;
+            },
+            child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(
@@ -60,14 +82,26 @@ class ConversationFeed extends ConsumerWidget {
               4.w,
               MediaQuery.paddingOf(context).bottom,
             ),
-            itemCount: items.length + 1,
-            separatorBuilder: (_, _) => Divider(
-              height: 1,
-              indent: 86.w,
-              color: const Color(0xFFF0F1F5),
-            ),
+            itemCount: items.length + archivedHits.length + 1,
+            separatorBuilder: (_, index) {
+              final chatCount = archivedHits.length + items.length;
+              if (chatCount == 0 || index >= chatCount - 1) {
+                return const SizedBox.shrink();
+              }
+              return Divider(
+                height: 1,
+                indent: 86.w,
+                color: const Color(0xFFF0F1F5),
+              );
+            },
             itemBuilder: (context, index) {
-              if (index == items.length) {
+              var cursor = index;
+              if (cursor < archivedHits.length) {
+                return ConversationTile(item: archivedHits[cursor]);
+              }
+              cursor -= archivedHits.length;
+              final spot = cursor;
+              if (spot == items.length) {
                 if (!state.hasMore) return SizedBox(height: 12.h);
                 return TextButton(
                   onPressed: state.loadingMore
@@ -82,8 +116,9 @@ class ConversationFeed extends ConsumerWidget {
                   ),
                 );
               }
-              return ConversationTile(item: items[index]);
+              return ConversationTile(item: items[spot]);
             },
+            ),
           ),
         );
       },

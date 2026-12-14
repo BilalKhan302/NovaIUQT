@@ -57,7 +57,7 @@ class CallApi {
 
   Future<CallRecord> get(String callId) async {
     final response = await _dio.get<Map<String, dynamic>>(ApiPaths.call(callId));
-    return CallRecord.fromJson(response.data ?? {});
+    return _record(response.data ?? {});
   }
 
   Future<CallHistoryPage> history({
@@ -86,12 +86,20 @@ class CallApi {
     return CallActionResponse.fromJson(response.data ?? {});
   }
 
+  CallRecord _record(Map<String, dynamic> data) {
+    final nested = data['call'];
+    if (nested is Map) {
+      return CallRecord.fromJson(Map<String, dynamic>.from(nested));
+    }
+    return CallRecord.fromJson(data);
+  }
+
   Future<CallRecord> addParticipants(String callId, List<String> userIds) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiPaths.callParticipants(callId),
       data: {'user_ids': userIds},
     );
-    return CallRecord.fromJson(response.data ?? {});
+    return _record(response.data ?? {});
   }
 
   Future<CallRecord> decline(String callId) async {

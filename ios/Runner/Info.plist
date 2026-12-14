@@ -31,15 +31,10 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
@@ -49,6 +44,8 @@
 	<string>IUQT uses the camera so you can scan friend and group codes, and take photos and videos to send.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>IUQT uses your photo library so you can send images and videos.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>IUQT saves photos and videos from chats to your gallery.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>IUQT uses the microphone so you can record voice notes and videos to send.</string>
 	<key>NSAppTransportSecurity</key>

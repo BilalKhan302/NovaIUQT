@@ -9,7 +9,7 @@ import 'package:web_socket_channel/io.dart';
 import 'package:iuqt/app/core/config/app_config.dart';
 import 'package:iuqt/app/core/network/network.dart';
 import 'package:iuqt/app/core/storage/storage_providers.dart';
-import 'package:iuqt/app/modules/auth_module/features/session/viewmodels/session_controller.dart';
+import 'package:iuqt/app/modules/chat_module/features/auth/session/viewmodels/session_controller.dart';
 import '../models/ws_events.dart';
 import 'chat_store.dart';
 
@@ -40,6 +40,8 @@ class ChatSocketController with WidgetsBindingObserver {
   final Ref _ref;
   final _events = StreamController<ServerWsEvent>.broadcast();
   final _resumed = StreamController<void>.broadcast();
+  final _backgrounded = StreamController<void>.broadcast();
+  final _detached = StreamController<void>.broadcast();
   IOWebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
   Timer? _retryTimer;
@@ -51,6 +53,8 @@ class ChatSocketController with WidgetsBindingObserver {
 
   Stream<ServerWsEvent> get events => _events.stream;
   Stream<void> get resumed => _resumed.stream;
+  Stream<void> get backgrounded => _backgrounded.stream;
+  Stream<void> get detached => _detached.stream;
   bool get isConnected => _channel != null && !_closed;
 
   @override
@@ -59,11 +63,13 @@ class ChatSocketController with WidgetsBindingObserver {
       case AppLifecycleState.resumed:
         unawaited(_onResume());
       case AppLifecycleState.detached:
+        if (!_detached.isClosed) _detached.add(null);
         unawaited(disconnect());
       case AppLifecycleState.inactive:
+        break;
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        break;
+        if (!_backgrounded.isClosed) _backgrounded.add(null);
     }
   }
 
@@ -81,32 +87,53 @@ class ChatSocketController with WidgetsBindingObserver {
     await _scheduleReconnect();
   }
 
-  void sendText(String conversationId, String content) {
+  void sendText(
+    String conversationId,
+    String content, {
+    String? replyToMessageId,
+  }) {
     _send('message.send', {
       'conversation_id': conversationId,
       'content': content,
+      'reply_to_message_id': ?_serverReplyId(replyToMessageId),
     });
   }
 
-  void sendImage(String conversationId, String mediaId) {
+  void sendImage(
+    String conversationId,
+    String mediaId, {
+    String? replyToMessageId,
+  }) {
     _send('message.send_image', {
       'conversation_id': conversationId,
       'media_id': mediaId,
+      'reply_to_message_id': ?_serverReplyId(replyToMessageId),
     });
   }
 
-  void sendVideo(String conversationId, String mediaId) {
+  void sendVideo(
+    String conversationId,
+    String mediaId, {
+    String? replyToMessageId,
+  }) {
     _send('message.send_video', {
       'conversation_id': conversationId,
       'media_id': mediaId,
+      'reply_to_message_id': ?_serverReplyId(replyToMessageId),
     });
   }
 
-  void sendAudio(String conversationId, String mediaId, int? durationSeconds) {
+  void sendAudio(
+    String conversationId,
+    String mediaId,
+    int? durationSeconds, {
+    String? replyToMessageId,
+  }) {
     _send('message.send_audio', {
       'conversation_id': conversationId,
       'media_id': mediaId,
       'duration_seconds': ?durationSeconds,
+      'reply_to_message_id': ?_serverReplyId(replyToMessageId),
     });
   }
 
@@ -130,6 +157,8 @@ class ChatSocketController with WidgetsBindingObserver {
     await disconnect();
     await _events.close();
     await _resumed.close();
+    await _backgrounded.close();
+    await _detached.close();
   }
 
   Future<void> _onResume() async {
@@ -172,6 +201,11 @@ class ChatSocketController with WidgetsBindingObserver {
     } finally {
       _opening = false;
     }
+  }
+
+  String? _serverReplyId(String? id) {
+    if (id == null || id.isEmpty || id.startsWith('local-')) return null;
+    return id;
   }
 
   void _send(String type, Map<String, dynamic> data) {

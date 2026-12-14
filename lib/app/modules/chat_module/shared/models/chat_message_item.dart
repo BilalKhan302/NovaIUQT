@@ -19,6 +19,13 @@ class ChatMessageItem {
     this.durationSeconds,
     this.localPath,
     this.uploadProgress,
+    this.replyToId,
+    this.replyPreview,
+    this.replyType,
+    this.replyDeleted = false,
+    this.edited = false,
+    this.editedAt,
+    this.deleted = false,
   });
 
   final String id;
@@ -36,6 +43,13 @@ class ChatMessageItem {
   final int? durationSeconds;
   final String? localPath;
   final int? uploadProgress;
+  final String? replyToId;
+  final String? replyPreview;
+  final String? replyType;
+  final bool replyDeleted;
+  final bool edited;
+  final DateTime? editedAt;
+  final bool deleted;
 
   bool get isLocal => id.startsWith('local-');
 
@@ -55,6 +69,13 @@ class ChatMessageItem {
       url: message.url,
       durationSeconds: message.durationSeconds,
       localPath: message.localPath,
+      replyToId: message.replyToId,
+      replyPreview: message.replyPreview,
+      replyType: message.replyType,
+      replyDeleted: message.replyDeleted,
+      edited: message.edited,
+      editedAt: message.editedAt,
+      deleted: message.deleted,
     );
   }
 
@@ -73,11 +94,19 @@ class ChatMessageItem {
       mediaId: message.mediaId,
       url: message.url,
       durationSeconds: message.durationSeconds,
+      replyToId: message.replyToId,
+      replyPreview: message.replyPreview,
+      replyType: message.replyType,
+      replyDeleted: message.replyDeleted,
+      edited: message.edited,
+      editedAt: message.editedAt,
+      deleted: message.deleted,
     );
   }
 
   factory ChatMessageItem.fromJson(Map<String, dynamic> json) {
     final sender = jsonMap(json['sender']);
+    final reply = readReply(json);
     return ChatMessageItem(
       id: jsonString(json['id']) ?? '',
       conversationId: jsonString(json['conversation_id']) ?? '',
@@ -94,6 +123,13 @@ class ChatMessageItem {
       durationSeconds: jsonInt(json['duration_seconds']),
       localPath: jsonString(json['local_path']),
       uploadProgress: jsonInt(json['upload_progress']),
+      replyToId: reply.id,
+      replyPreview: reply.preview,
+      replyType: reply.type,
+      replyDeleted: reply.deleted,
+      edited: jsonBool(json['edited']) ?? false,
+      editedAt: jsonDate(json['edited_at']),
+      deleted: jsonBool(json['deleted']) ?? false,
     );
   }
 
@@ -113,6 +149,14 @@ class ChatMessageItem {
     'duration_seconds': durationSeconds,
     'local_path': localPath,
     'upload_progress': uploadProgress,
+    'reply_to_message_id': replyToId,
+    'reply_to_id': replyToId,
+    'reply_preview': replyPreview,
+    'reply_type': replyType,
+    'reply_deleted': replyDeleted,
+    'edited': edited,
+    'edited_at': editedAt?.toUtc().toIso8601String(),
+    'deleted': deleted,
   };
 
   HistoryMessage toHistory() {
@@ -131,33 +175,57 @@ class ChatMessageItem {
       url: url,
       durationSeconds: durationSeconds,
       localPath: localPath,
+      replyToId: replyToId,
+      replyPreview: replyPreview,
+      replyType: replyType,
+      replyDeleted: replyDeleted,
+      edited: edited,
+      editedAt: editedAt,
+      deleted: deleted,
     );
   }
 
   ChatMessageItem copyWith({
     String? status,
+    String? content,
     String? cursor,
     String? mediaId,
     String? url,
     int? uploadProgress,
     String? localPath,
+    String? replyToId,
+    String? replyPreview,
+    String? replyType,
+    bool? replyDeleted,
+    bool? edited,
+    DateTime? editedAt,
+    bool? deleted,
+    bool clearMedia = false,
+    MessageSender? sender,
   }) {
     return ChatMessageItem(
       id: id,
       conversationId: conversationId,
       senderId: senderId,
       receiverId: receiverId,
-      sender: sender,
+      sender: sender ?? this.sender,
       messageType: messageType,
-      content: content,
+      content: content ?? this.content,
       status: status ?? this.status,
       createdAt: createdAt,
       cursor: cursor ?? this.cursor,
-      mediaId: mediaId ?? this.mediaId,
-      url: url ?? this.url,
-      durationSeconds: durationSeconds,
-      localPath: localPath ?? this.localPath,
+      mediaId: clearMedia ? null : (mediaId ?? this.mediaId),
+      url: clearMedia ? null : (url ?? this.url),
+      durationSeconds: clearMedia ? null : durationSeconds,
+      localPath: clearMedia ? null : (localPath ?? this.localPath),
       uploadProgress: uploadProgress ?? this.uploadProgress,
+      replyToId: replyToId ?? this.replyToId,
+      replyPreview: replyPreview ?? this.replyPreview,
+      replyType: replyType ?? this.replyType,
+      replyDeleted: replyDeleted ?? this.replyDeleted,
+      edited: edited ?? this.edited,
+      editedAt: editedAt ?? this.editedAt,
+      deleted: deleted ?? this.deleted,
     );
   }
 }

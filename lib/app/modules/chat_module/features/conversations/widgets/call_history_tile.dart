@@ -1,4 +1,5 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:iuqt/app/core/theme/tone.dart';
+import 'package:iuqt/app/core/widgets/cached_user_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -50,12 +51,12 @@ class CallHistoryTile extends ConsumerWidget {
         backgroundColor: const Color(0xFFE6E8EE),
         backgroundImage: httpsImage == null
             ? null
-            : CachedNetworkImageProvider(httpsImage),
+            : cachedUserImage(httpsImage),
         child: httpsImage == null
             ? Text(
                 initial,
                 style: TextStyle(
-                  color: chatInk,
+                  color: toneInk(context, chatInk),
                   fontSize: 16.sp,
                   fontWeight: FontWeight.w700,
                 ),
@@ -85,7 +86,10 @@ class CallHistoryTile extends ConsumerWidget {
               _detail(when, locale, outcome, call.durationSeconds, l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: const Color(0xFF8B93A7), fontSize: 12.sp),
+              style: TextStyle(
+                color: toneMuted(context, const Color(0xFF8B93A7)),
+                fontSize: 12.sp,
+              ),
             ),
           ),
         ],

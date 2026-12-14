@@ -231,6 +231,18 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get commonDone;
 
+  /// No description provided for @mediaSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to your gallery'**
+  String get mediaSaved;
+
+  /// No description provided for @mediaSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this file.'**
+  String get mediaSaveFailed;
+
   /// No description provided for @commonOk.
   ///
   /// In en, this message translates to:
@@ -1137,6 +1149,12 @@ abstract class AppLocalizations {
   /// **'Choose friends'**
   String get chatGroupPickFriends;
 
+  /// No description provided for @chatSelectMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Select members'**
+  String get chatSelectMembers;
+
   /// No description provided for @chatGroupCreateAction.
   ///
   /// In en, this message translates to:
@@ -1164,7 +1182,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatGroupNotice.
   ///
   /// In en, this message translates to:
-  /// **'Group notice'**
+  /// **'Group Notice'**
   String get chatGroupNotice;
 
   /// No description provided for @chatGroupNoticeHint.
@@ -1176,13 +1194,13 @@ abstract class AppLocalizations {
   /// No description provided for @chatGroupQrHint.
   ///
   /// In en, this message translates to:
-  /// **'Share a QR code for a quick join'**
+  /// **'Share a QR code for quick join'**
   String get chatGroupQrHint;
 
   /// No description provided for @chatGroupMedia.
   ///
   /// In en, this message translates to:
-  /// **'Group media'**
+  /// **'Group Media'**
   String get chatGroupMedia;
 
   /// No description provided for @chatGroupMediaHint.
@@ -1191,28 +1209,64 @@ abstract class AppLocalizations {
   /// **'Photos, videos and files'**
   String get chatGroupMediaHint;
 
+  /// No description provided for @chatPrivateMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat Media'**
+  String get chatPrivateMedia;
+
+  /// No description provided for @chatMediaImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get chatMediaImages;
+
+  /// No description provided for @chatMediaVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos'**
+  String get chatMediaVideos;
+
+  /// No description provided for @chatMediaAudios.
+  ///
+  /// In en, this message translates to:
+  /// **'Audios'**
+  String get chatMediaAudios;
+
+  /// No description provided for @chatMediaFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get chatMediaFiles;
+
+  /// No description provided for @chatMediaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing saved here yet'**
+  String get chatMediaEmpty;
+
   /// No description provided for @chatSearchHistory.
   ///
   /// In en, this message translates to:
-  /// **'Search chat history'**
+  /// **'Search Chat History'**
   String get chatSearchHistory;
 
   /// No description provided for @chatSearchHistoryHint.
   ///
   /// In en, this message translates to:
-  /// **'Find messages in this chat'**
+  /// **'Find messages, media and more'**
   String get chatSearchHistoryHint;
 
   /// No description provided for @chatStorage.
   ///
   /// In en, this message translates to:
-  /// **'Storage management'**
+  /// **'Storage Management'**
   String get chatStorage;
 
   /// No description provided for @chatStorageHint.
   ///
   /// In en, this message translates to:
-  /// **'Clear messages saved on this device'**
+  /// **'View usage and clear cache'**
   String get chatStorageHint;
 
   /// No description provided for @chatClearHistory.
@@ -1224,8 +1278,86 @@ abstract class AppLocalizations {
   /// No description provided for @chatClearHistoryBody.
   ///
   /// In en, this message translates to:
-  /// **'This removes cached messages on this phone. It does not delete them for other people.'**
+  /// **'These messages are removed for you, including ones the other person already read. They still have them. Later messages still appear.'**
   String get chatClearHistoryBody;
+
+  /// No description provided for @chatReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get chatReply;
+
+  /// No description provided for @chatCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get chatCopy;
+
+  /// No description provided for @chatDeleteForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for me'**
+  String get chatDeleteForMe;
+
+  /// No description provided for @chatDeleteForMeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This message is removed on this phone only. The other person still has it.'**
+  String get chatDeleteForMeBody;
+
+  /// No description provided for @chatUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get chatUnpin;
+
+  /// No description provided for @chatEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get chatEdit;
+
+  /// No description provided for @chatEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing'**
+  String get chatEditing;
+
+  /// No description provided for @chatEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited'**
+  String get chatEdited;
+
+  /// No description provided for @chatMessageDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was deleted'**
+  String get chatMessageDeleted;
+
+  /// No description provided for @chatReplyDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Original message was deleted'**
+  String get chatReplyDeleted;
+
+  /// No description provided for @chatDeleteForEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for everyone'**
+  String get chatDeleteForEveryone;
+
+  /// No description provided for @chatDeleteMessageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete message'**
+  String get chatDeleteMessageTitle;
+
+  /// No description provided for @chatDeleteChoiceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for me removes it on your phones. Delete for everyone removes it for the other person too.'**
+  String get chatDeleteChoiceBody;
 
   /// No description provided for @chatMembers.
   ///
@@ -1233,11 +1365,47 @@ abstract class AppLocalizations {
   /// **'Members'**
   String get chatMembers;
 
+  /// No description provided for @chatMemberHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Member ({count})'**
+  String chatMemberHeading(int count);
+
   /// No description provided for @chatViewMembers.
   ///
   /// In en, this message translates to:
-  /// **'View all'**
+  /// **'View All Members'**
   String get chatViewMembers;
+
+  /// No description provided for @chatViewFullMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'View full members'**
+  String get chatViewFullMembers;
+
+  /// No description provided for @chatShowFewerMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get chatShowFewerMembers;
+
+  /// No description provided for @chatStickyOnTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky on Top'**
+  String get chatStickyOnTop;
+
+  /// No description provided for @chatStickyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this chat at the top of your chats'**
+  String get chatStickyHint;
+
+  /// No description provided for @chatArchiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide this chat until you search for it'**
+  String get chatArchiveHint;
 
   /// No description provided for @chatSelectedCount.
   ///
@@ -1248,7 +1416,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatAddMembersCount.
   ///
   /// In en, this message translates to:
-  /// **'Add members ({count})'**
+  /// **'Add Members ({count})'**
   String chatAddMembersCount(int count);
 
   /// No description provided for @chatScanToJoin.
@@ -1284,13 +1452,13 @@ abstract class AppLocalizations {
   /// No description provided for @chatGroupLeave.
   ///
   /// In en, this message translates to:
-  /// **'Leave group'**
+  /// **'Leave Group'**
   String get chatGroupLeave;
 
   /// No description provided for @chatGroupAdd.
   ///
   /// In en, this message translates to:
-  /// **'Add members'**
+  /// **'Add Members'**
   String get chatGroupAdd;
 
   /// No description provided for @chatGroupRemove.
@@ -1347,6 +1515,24 @@ abstract class AppLocalizations {
   /// **'Ringing'**
   String get callRinging;
 
+  /// No description provided for @callConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get callConnecting;
+
+  /// No description provided for @callAddAfterAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until the other person joins before adding someone.'**
+  String get callAddAfterAnswer;
+
+  /// No description provided for @callShrink.
+  ///
+  /// In en, this message translates to:
+  /// **'Small screen'**
+  String get callShrink;
+
   /// No description provided for @callAccept.
   ///
   /// In en, this message translates to:
@@ -1358,6 +1544,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Decline'**
   String get callDecline;
+
+  /// No description provided for @callMinimize.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimize'**
+  String get callMinimize;
+
+  /// No description provided for @callReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to call'**
+  String get callReturn;
 
   /// No description provided for @callEnd.
   ///
@@ -1389,11 +1587,29 @@ abstract class AppLocalizations {
   /// **'Camera'**
   String get callCamera;
 
+  /// No description provided for @callFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip'**
+  String get callFlip;
+
   /// No description provided for @callAdd.
   ///
   /// In en, this message translates to:
   /// **'Add'**
   String get callAdd;
+
+  /// No description provided for @callAddPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to call'**
+  String get callAddPeople;
+
+  /// No description provided for @callAddEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No one else to add'**
+  String get callAddEmpty;
 
   /// No description provided for @callEnded.
   ///
@@ -1785,6 +2001,48 @@ abstract class AppLocalizations {
   /// **'That code is not an IUQT friend or group.'**
   String get scanInvalid;
 
+  /// No description provided for @scanScannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'QR Scanner'**
+  String get scanScannerTitle;
+
+  /// No description provided for @scanScannerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a QR code to quickly open, chat, or add'**
+  String get scanScannerSubtitle;
+
+  /// No description provided for @scanPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Position the QR code within the frame'**
+  String get scanPosition;
+
+  /// No description provided for @scanMyQr.
+  ///
+  /// In en, this message translates to:
+  /// **'My QR Code'**
+  String get scanMyQr;
+
+  /// No description provided for @scanAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get scanAlbum;
+
+  /// No description provided for @scanNoQr.
+  ///
+  /// In en, this message translates to:
+  /// **'This image does not have a QR code.'**
+  String get scanNoQr;
+
+  /// No description provided for @authRegistered.
+  ///
+  /// In en, this message translates to:
+  /// **'Account created. Sign in to continue.'**
+  String get authRegistered;
+
   /// No description provided for @scanUnknown.
   ///
   /// In en, this message translates to:
@@ -1848,7 +2106,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanGroupCode.
   ///
   /// In en, this message translates to:
-  /// **'Group QR code'**
+  /// **'Group QR Code'**
   String get scanGroupCode;
 
   /// No description provided for @authWelcomeWord.
@@ -2054,6 +2312,654 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Already have an account?'**
   String get authHaveAccount;
+
+  /// No description provided for @chatPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get chatPin;
+
+  /// No description provided for @chatArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get chatArchive;
+
+  /// No description provided for @chatUnarchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Unarchive'**
+  String get chatUnarchive;
+
+  /// No description provided for @chatDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get chatDelete;
+
+  /// No description provided for @chatDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this chat?'**
+  String get chatDeleteTitle;
+
+  /// No description provided for @chatDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the chat from your list and clears messages on this phone. The other person keeps the chat. It comes back when a new message arrives.'**
+  String get chatDeleteBody;
+
+  /// No description provided for @chatArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get chatArchived;
+
+  /// No description provided for @chatArchivedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived chats'**
+  String get chatArchivedEmpty;
+
+  /// No description provided for @chatJoinGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Join group'**
+  String get chatJoinGroup;
+
+  /// No description provided for @chatCallEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Call everyone'**
+  String get chatCallEveryone;
+
+  /// No description provided for @chatCallSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Call selected'**
+  String get chatCallSelected;
+
+  /// No description provided for @callRemoteEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ended the call'**
+  String callRemoteEnded(String name);
+
+  /// No description provided for @callRemoteCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} cancelled the call'**
+  String callRemoteCancelled(String name);
+
+  /// No description provided for @callRemoteDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} declined the call'**
+  String callRemoteDeclined(String name);
+
+  /// No description provided for @callRemoteEndedUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The call ended'**
+  String get callRemoteEndedUnknown;
+
+  /// No description provided for @chatGroupCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Group'**
+  String get chatGroupCreateTitle;
+
+  /// No description provided for @chatGroupUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Group'**
+  String get chatGroupUpdateTitle;
+
+  /// No description provided for @chatGroupCreateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get chatGroupCreateButton;
+
+  /// No description provided for @chatGroupNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Update your group name'**
+  String get chatGroupNameHint;
+
+  /// No description provided for @chatGroupNoticeRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a group announcement or rules'**
+  String get chatGroupNoticeRules;
+
+  /// No description provided for @chatGroupBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Group Background'**
+  String get chatGroupBackground;
+
+  /// No description provided for @chatGroupBackgroundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a chat background'**
+  String get chatGroupBackgroundHint;
+
+  /// No description provided for @chatGroupAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'My Alias in Group'**
+  String get chatGroupAlias;
+
+  /// No description provided for @chatGroupAliasHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set your display name in this group'**
+  String get chatGroupAliasHint;
+
+  /// No description provided for @chatGroupAddMemberTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Member'**
+  String get chatGroupAddMemberTitle;
+
+  /// No description provided for @chatGroupAddMemberHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add friends to this group'**
+  String get chatGroupAddMemberHint;
+
+  /// No description provided for @contactsGroupChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Group Chat'**
+  String get contactsGroupChat;
+
+  /// No description provided for @contactsGroupChatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create group'**
+  String get contactsGroupChatHint;
+
+  /// No description provided for @contactsNewFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'New Friends'**
+  String get contactsNewFriends;
+
+  /// No description provided for @contactsNewFriendsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new friends'**
+  String get contactsNewFriendsHint;
+
+  /// No description provided for @contactsFaceToFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a Group Face to Face'**
+  String get contactsFaceToFace;
+
+  /// No description provided for @contactsFaceToFaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Join a group with friends nearby'**
+  String get contactsFaceToFaceHint;
+
+  /// No description provided for @contactsSearchChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Chats'**
+  String get contactsSearchChats;
+
+  /// No description provided for @contactsRequestsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend requests'**
+  String get contactsRequestsTitle;
+
+  /// No description provided for @friendInfoProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get friendInfoProfile;
+
+  /// No description provided for @friendInfoProfileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add alias, phone number, tag, remark'**
+  String get friendInfoProfileHint;
+
+  /// No description provided for @friendInfoMoments.
+  ///
+  /// In en, this message translates to:
+  /// **'Moments'**
+  String get friendInfoMoments;
+
+  /// No description provided for @friendInfoSendMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Message'**
+  String get friendInfoSendMessage;
+
+  /// No description provided for @friendInfoVideoCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Video Call'**
+  String get friendInfoVideoCall;
+
+  /// No description provided for @friendInfoVoiceCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Call'**
+  String get friendInfoVoiceCall;
+
+  /// No description provided for @friendInfoId.
+  ///
+  /// In en, this message translates to:
+  /// **'ID: {id}'**
+  String friendInfoId(String id);
+
+  /// No description provided for @friendInfoRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Region: {region}'**
+  String friendInfoRegion(String region);
+
+  /// No description provided for @friendInfoRegionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get friendInfoRegionUnknown;
+
+  /// No description provided for @contactsAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Contacts'**
+  String get contactsAddTitle;
+
+  /// No description provided for @contactsSearchAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account/Mobile Number'**
+  String get contactsSearchAccount;
+
+  /// No description provided for @contactsScanQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR Code'**
+  String get contactsScanQr;
+
+  /// No description provided for @contactsScanQrHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a friend\'s QR code'**
+  String get contactsScanQrHint;
+
+  /// No description provided for @contactsMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile Contacts'**
+  String get contactsMobile;
+
+  /// No description provided for @contactsMobileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add from mobile'**
+  String get contactsMobileHint;
+
+  /// No description provided for @contactsMyId.
+  ///
+  /// In en, this message translates to:
+  /// **'My IUQT ID: {id}'**
+  String contactsMyId(String id);
+
+  /// No description provided for @contactsBlockUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Block User'**
+  String get contactsBlockUser;
+
+  /// No description provided for @contactsBlockReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Block & Report'**
+  String get contactsBlockReport;
+
+  /// No description provided for @contactsActionUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Block and report are not available yet'**
+  String get contactsActionUnavailable;
+
+  /// No description provided for @featureNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not available yet.'**
+  String get featureNotReady;
+
+  /// No description provided for @discoverCircleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My circle of Friend'**
+  String get discoverCircleTitle;
+
+  /// No description provided for @discoverCircleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover new friends'**
+  String get discoverCircleBody;
+
+  /// No description provided for @discoverWorldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Community'**
+  String get discoverWorldTitle;
+
+  /// No description provided for @discoverWorldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect with world'**
+  String get discoverWorldBody;
+
+  /// No description provided for @discoverMediaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Self Media'**
+  String get discoverMediaTitle;
+
+  /// No description provided for @discoverMediaBody.
+  ///
+  /// In en, this message translates to:
+  /// **'View your media'**
+  String get discoverMediaBody;
+
+  /// No description provided for @discoverBottleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drift Bottle'**
+  String get discoverBottleTitle;
+
+  /// No description provided for @discoverBottleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Find interesting content'**
+  String get discoverBottleBody;
+
+  /// No description provided for @discoverGameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Game'**
+  String get discoverGameTitle;
+
+  /// No description provided for @discoverGameBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Play exciting games'**
+  String get discoverGameBody;
+
+  /// No description provided for @discoverToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool Box'**
+  String get discoverToolsTitle;
+
+  /// No description provided for @discoverToolsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'More useful tools'**
+  String get discoverToolsBody;
+
+  /// No description provided for @discoverShop.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop'**
+  String get discoverShop;
+
+  /// No description provided for @discoverMallTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'IU Mall'**
+  String get discoverMallTitle;
+
+  /// No description provided for @discoverMallBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop your favorite items'**
+  String get discoverMallBody;
+
+  /// No description provided for @mineTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get mineTheme;
+
+  /// No description provided for @mineThemeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch between light and dark mode'**
+  String get mineThemeBody;
+
+  /// No description provided for @mineDiamonds.
+  ///
+  /// In en, this message translates to:
+  /// **'Diamonds'**
+  String get mineDiamonds;
+
+  /// No description provided for @minePosts.
+  ///
+  /// In en, this message translates to:
+  /// **'My Posts'**
+  String get minePosts;
+
+  /// No description provided for @mineCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get mineCard;
+
+  /// No description provided for @mineSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Support Center'**
+  String get mineSupport;
+
+  /// No description provided for @mineId.
+  ///
+  /// In en, this message translates to:
+  /// **'IUQT ID: {id}'**
+  String mineId(String id);
+
+  /// No description provided for @mineGenderLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Gender: {gender}'**
+  String mineGenderLine(String gender);
+
+  /// No description provided for @personalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal Information'**
+  String get personalTitle;
+
+  /// No description provided for @personalAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar'**
+  String get personalAvatar;
+
+  /// No description provided for @personalName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get personalName;
+
+  /// No description provided for @personalArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get personalArea;
+
+  /// No description provided for @personalNoAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'No Address'**
+  String get personalNoAddress;
+
+  /// No description provided for @personalPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone Number'**
+  String get personalPhone;
+
+  /// No description provided for @personalUserId.
+  ///
+  /// In en, this message translates to:
+  /// **'IUQT ID'**
+  String get personalUserId;
+
+  /// No description provided for @personalQr.
+  ///
+  /// In en, this message translates to:
+  /// **'My QR Code'**
+  String get personalQr;
+
+  /// No description provided for @personalSign.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign'**
+  String get personalSign;
+
+  /// No description provided for @personalSignEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get personalSignEmpty;
+
+  /// No description provided for @profilePhotoCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get profilePhotoCamera;
+
+  /// No description provided for @profilePhotoGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get profilePhotoGallery;
+
+  /// No description provided for @photoUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo updated'**
+  String get photoUpdated;
+
+  /// No description provided for @settingsSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Security'**
+  String get settingsSecurity;
+
+  /// No description provided for @settingsMyInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'My Information & Authorizations'**
+  String get settingsMyInfo;
+
+  /// No description provided for @settingsGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGeneral;
+
+  /// No description provided for @settingsNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotifications;
+
+  /// No description provided for @settingsFriendsPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends Permissions'**
+  String get settingsFriendsPermissions;
+
+  /// No description provided for @settingsStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get settingsStorage;
+
+  /// No description provided for @settingsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get settingsMore;
+
+  /// No description provided for @settingsFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Features'**
+  String get settingsFeatures;
+
+  /// No description provided for @settingsChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get settingsChats;
+
+  /// No description provided for @settingsCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio & Video Call'**
+  String get settingsCalls;
+
+  /// No description provided for @settingsChatHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat History Management'**
+  String get settingsChatHistory;
+
+  /// No description provided for @settingsOtherFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Other Features'**
+  String get settingsOtherFeatures;
+
+  /// No description provided for @settingsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & About'**
+  String get settingsHelp;
+
+  /// No description provided for @settingsFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & Feedback'**
+  String get settingsFeedback;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get settingsAbout;
+
+  /// No description provided for @settingsVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String settingsVersion(String version);
+
+  /// No description provided for @settingsSwitchAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Account'**
+  String get settingsSwitchAccount;
+
+  /// No description provided for @settingsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get settingsSearch;
 }
 
 class _AppLocalizationsDelegate

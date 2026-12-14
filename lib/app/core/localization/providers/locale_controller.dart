@@ -16,9 +16,9 @@ class LocaleController extends Notifier<Locale> {
   }
 
   Future<void> setLocale(SupportedLocale locale) async {
+    state = locale.locale;
     await ref
         .read(preferencesServiceProvider)
         .setLocaleCode(locale.storageCode);
-    state = locale.locale;
   }
 }

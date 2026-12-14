@@ -5,9 +5,11 @@ abstract final class AppRoutes {
   static const otp = '/auth/otp';
   static const profileSetup = '/profile/setup';
   static const chats = '/chats';
+  static const discover = '/discover';
   static const contacts = '/contacts';
   static const video = '/video';
   static const profile = '/profile';
+  static const personalInfo = '/personal';
   static const settings = '/settings';
   static const profileEdit = '/profile/edit';
   static const group = '/messages/group';
@@ -21,6 +23,8 @@ abstract final class AppRoutes {
   static const scanResult = '/scan/result';
   static const qrCode = '/qr';
   static const friendInfo = '/contacts/friend';
+  static const newFriends = '/contacts/new';
+  static const friendRequests = '/contacts/requests';
 
   static String conversationLocation(
     String id, {
@@ -51,6 +55,7 @@ abstract final class AppRoutes {
     String? title,
     String? username,
     String? image,
+    bool friend = false,
   }) {
     return Uri(
       path: friendInfo,
@@ -59,6 +64,7 @@ abstract final class AppRoutes {
         if (title != null && title.isNotEmpty) 'title': title,
         if (username != null && username.isNotEmpty) 'username': username,
         if (image != null && image.isNotEmpty) 'image': image,
+        if (friend) 'friend': '1',
       },
     ).toString();
   }

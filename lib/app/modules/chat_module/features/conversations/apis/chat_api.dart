@@ -55,6 +55,34 @@ class ChatApi {
     return MessageHistoryPage.fromJson(response.data ?? {});
   }
 
+  Future<MessageDeleteResult> deleteMessages({
+    required String conversationId,
+    required List<String> messageIds,
+    required bool forEveryone,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiPaths.deleteMessages(conversationId),
+      data: {'message_ids': messageIds, 'for_everyone': forEveryone},
+    );
+    return MessageDeleteResult.fromJson(response.data ?? {});
+  }
+
+  Future<SentMessage> editMessage({
+    required String conversationId,
+    required String messageId,
+    required String content,
+  }) async {
+    final response = await _dio.patch<Map<String, dynamic>>(
+      ApiPaths.editMessage(conversationId, messageId),
+      data: {'content': content},
+    );
+    return SentMessage.fromJson(response.data ?? {});
+  }
+
+  Future<void> deleteConversation(String conversationId) async {
+    await _dio.delete<void>(ApiPaths.conversation(conversationId));
+  }
+
   Future<SentMessage> sendText({
     required String conversationId,
     required SendTextRequest request,
@@ -86,6 +114,45 @@ class ChatApi {
       data: request.toJson(),
     );
     return MarkReadResponse.fromJson(response.data ?? {});
+  }
+
+  Future<ConversationPage> listArchived({
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      ApiPaths.archivedConversations,
+      queryParameters: {'limit': limit, 'offset': offset},
+    );
+    return ConversationPage.fromJson(response.data ?? {});
+  }
+
+  Future<Map<String, dynamic>> pin(String conversationId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiPaths.conversationPin(conversationId),
+    );
+    return response.data ?? {};
+  }
+
+  Future<Map<String, dynamic>> unpin(String conversationId) async {
+    final response = await _dio.delete<Map<String, dynamic>>(
+      ApiPaths.conversationPin(conversationId),
+    );
+    return response.data ?? {};
+  }
+
+  Future<Map<String, dynamic>> archive(String conversationId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiPaths.conversationArchive(conversationId),
+    );
+    return response.data ?? {};
+  }
+
+  Future<Map<String, dynamic>> unarchive(String conversationId) async {
+    final response = await _dio.delete<Map<String, dynamic>>(
+      ApiPaths.conversationArchive(conversationId),
+    );
+    return response.data ?? {};
   }
 
   Future<UnreadCountResponse> unreadCount() async {

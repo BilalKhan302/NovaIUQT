@@ -20,6 +20,24 @@ sealed class ServerWsEvent {
         return MessageDeliveredEvent.fromJson(data);
       case 'message.read':
         return MessageReadEvent.fromJson(data);
+      case 'message.deleted':
+        return MessageDeletedEvent.fromJson(data);
+      case 'message.edited':
+        return MessageEditedEvent.fromJson(data);
+      case 'conversation.deleted':
+        return ConversationDeletedEvent.fromJson(data);
+      case 'user.profile_updated':
+        return UserProfileUpdatedEvent.fromJson(data);
+      case 'contact.nickname_updated':
+        return ContactNicknameUpdatedEvent.fromJson(data);
+      case 'friend.request_received':
+      case 'friend.request_accepted':
+      case 'friend.request_rejected':
+      case 'friend.request_cancelled':
+      case 'friend.removed':
+      case 'friend.blocked':
+      case 'friend.unblocked':
+        return FriendLiveEvent(type, data);
       case 'presence.update':
         return PresenceUpdateEvent.fromJson(data);
       case 'group.updated':
@@ -161,6 +179,126 @@ class WsErrorEvent extends ServerWsEvent {
       message: jsonString(json['message']),
     );
   }
+}
+
+class MessageDeletedEvent extends ServerWsEvent {
+  const MessageDeletedEvent({
+    required this.conversationId,
+    required this.messageIds,
+    required this.forEveryone,
+    this.deletedAt,
+    this.userId,
+  });
+
+  final String conversationId;
+  final List<String> messageIds;
+  final bool forEveryone;
+  final DateTime? deletedAt;
+  final String? userId;
+
+  factory MessageDeletedEvent.fromJson(Map<String, dynamic> json) {
+    return MessageDeletedEvent(
+      conversationId: jsonString(json['conversation_id']) ?? '',
+      messageIds: jsonStringList(json['message_ids']),
+      forEveryone: jsonBool(json['for_everyone']) ?? false,
+      deletedAt: jsonDate(json['deleted_at']),
+      userId: jsonString(json['user_id']),
+    );
+  }
+}
+
+class MessageEditedEvent extends ServerWsEvent {
+  const MessageEditedEvent({
+    required this.messageId,
+    required this.conversationId,
+    required this.content,
+    this.editedAt,
+    this.senderId = '',
+  });
+
+  final String messageId;
+  final String conversationId;
+  final String content;
+  final DateTime? editedAt;
+  final String senderId;
+
+  factory MessageEditedEvent.fromJson(Map<String, dynamic> json) {
+    final nested = jsonMap(json['message']) ?? json;
+    return MessageEditedEvent(
+      messageId: jsonString(nested['id']) ?? jsonString(nested['message_id']) ?? '',
+      conversationId:
+          jsonString(nested['conversation_id']) ??
+          jsonString(json['conversation_id']) ??
+          '',
+      content: jsonString(nested['content']) ?? '',
+      editedAt: jsonDate(nested['edited_at']),
+      senderId: jsonString(nested['sender_id']) ?? '',
+    );
+  }
+}
+
+class ConversationDeletedEvent extends ServerWsEvent {
+  const ConversationDeletedEvent({
+    required this.conversationId,
+    this.deletedAt,
+    this.userId,
+  });
+
+  final String conversationId;
+  final DateTime? deletedAt;
+  final String? userId;
+
+  factory ConversationDeletedEvent.fromJson(Map<String, dynamic> json) {
+    return ConversationDeletedEvent(
+      conversationId: jsonString(json['conversation_id']) ?? '',
+      deletedAt: jsonDate(json['deleted_at']),
+      userId: jsonString(json['user_id']),
+    );
+  }
+}
+
+class UserProfileUpdatedEvent extends ServerWsEvent {
+  const UserProfileUpdatedEvent({
+    required this.userId,
+    this.username,
+    this.displayName,
+    this.profileImage,
+  });
+
+  final String userId;
+  final String? username;
+  final String? displayName;
+  final String? profileImage;
+
+  factory UserProfileUpdatedEvent.fromJson(Map<String, dynamic> json) {
+    return UserProfileUpdatedEvent(
+      userId: jsonString(json['user_id']) ?? '',
+      username: jsonString(json['username']),
+      displayName: jsonString(json['display_name']),
+      profileImage: jsonString(json['profile_image']),
+    );
+  }
+}
+
+class ContactNicknameUpdatedEvent extends ServerWsEvent {
+  const ContactNicknameUpdatedEvent({required this.userId, this.nickname});
+
+  final String userId;
+  final String? nickname;
+
+  factory ContactNicknameUpdatedEvent.fromJson(Map<String, dynamic> json) {
+    return ContactNicknameUpdatedEvent(
+      userId: jsonString(json['user_id']) ?? '',
+      nickname: jsonString(json['nickname']),
+    );
+  }
+}
+
+class FriendLiveEvent extends ServerWsEvent {
+  const FriendLiveEvent(this.type, [this.data = const {}]);
+
+  final String type;
+  final Map<String, dynamic> data;
 }
 
 class UnknownWsEvent extends ServerWsEvent {

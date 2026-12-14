@@ -75,6 +75,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonDone => '完成';
 
   @override
+  String get mediaSaved => '已保存到相册';
+
+  @override
+  String get mediaSaveFailed => '无法保存这个文件。';
+
+  @override
   String get commonOk => '好';
 
   @override
@@ -545,6 +551,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatGroupPickFriends => '选择好友';
 
   @override
+  String get chatSelectMembers => '选择成员';
+
+  @override
   String get chatGroupCreateAction => '创建群聊';
 
   @override
@@ -572,6 +581,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatGroupMediaHint => '图片、视频和文件';
 
   @override
+  String get chatPrivateMedia => '聊天媒体';
+
+  @override
+  String get chatMediaImages => '图片';
+
+  @override
+  String get chatMediaVideos => '视频';
+
+  @override
+  String get chatMediaAudios => '音频';
+
+  @override
+  String get chatMediaFiles => '文件';
+
+  @override
+  String get chatMediaEmpty => '这里还没有内容';
+
+  @override
   String get chatSearchHistory => '搜索聊天记录';
 
   @override
@@ -587,13 +614,72 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatClearHistory => '清除记录';
 
   @override
-  String get chatClearHistoryBody => '这只会清除这台手机上的缓存消息，不会删除其他人的消息。';
+  String get chatClearHistoryBody => '这些消息会从你这边消失，包括对方已经读过的。对方仍然保留。之后的新消息仍会显示。';
+
+  @override
+  String get chatReply => '回复';
+
+  @override
+  String get chatCopy => '复制';
+
+  @override
+  String get chatDeleteForMe => '仅为我删除';
+
+  @override
+  String get chatDeleteForMeBody => '这条消息只从这台手机删除，对方仍然保留。';
+
+  @override
+  String get chatUnpin => '取消置顶';
+
+  @override
+  String get chatEdit => '编辑';
+
+  @override
+  String get chatEditing => '正在编辑';
+
+  @override
+  String get chatEdited => '已编辑';
+
+  @override
+  String get chatMessageDeleted => '此消息已删除';
+
+  @override
+  String get chatReplyDeleted => '原消息已删除';
+
+  @override
+  String get chatDeleteForEveryone => '为所有人删除';
+
+  @override
+  String get chatDeleteMessageTitle => '删除消息';
+
+  @override
+  String get chatDeleteChoiceBody => '仅为我删除只从你的手机移除。为所有人删除后对方也看不到。';
 
   @override
   String get chatMembers => '成员';
 
   @override
-  String get chatViewMembers => '查看全部';
+  String chatMemberHeading(int count) {
+    return '成员 ($count)';
+  }
+
+  @override
+  String get chatViewMembers => '查看全部成员';
+
+  @override
+  String get chatViewFullMembers => '查看全部成员';
+
+  @override
+  String get chatShowFewerMembers => '收起';
+
+  @override
+  String get chatStickyOnTop => '置顶';
+
+  @override
+  String get chatStickyHint => '将此聊天固定在列表顶部';
+
+  @override
+  String get chatArchiveHint => '从列表隐藏，搜索后可以打开';
 
   @override
   String chatSelectedCount(int count) {
@@ -656,10 +742,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callRinging => '响铃中';
 
   @override
+  String get callConnecting => '连接中';
+
+  @override
+  String get callAddAfterAnswer => '等对方接通后再添加。';
+
+  @override
+  String get callShrink => '小窗';
+
+  @override
   String get callAccept => '接听';
 
   @override
   String get callDecline => '拒绝';
+
+  @override
+  String get callMinimize => '最小化';
+
+  @override
+  String get callReturn => '返回通话';
 
   @override
   String get callEnd => '挂断';
@@ -677,7 +778,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callCamera => '摄像头';
 
   @override
+  String get callFlip => '翻转';
+
+  @override
   String get callAdd => '邀请';
+
+  @override
+  String get callAddPeople => '加入通话';
+
+  @override
+  String get callAddEmpty => '没有可以加入的人';
 
   @override
   String get callEnded => '通话已结束';
@@ -882,6 +992,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanInvalid => '这不是 IUQT 的好友或群二维码。';
 
   @override
+  String get scanScannerTitle => '扫一扫';
+
+  @override
+  String get scanScannerSubtitle => '扫描二维码，快速打开、聊天或添加';
+
+  @override
+  String get scanPosition => '将二维码放入框内';
+
+  @override
+  String get scanMyQr => '我的二维码';
+
+  @override
+  String get scanAlbum => '相册';
+
+  @override
+  String get scanNoQr => '这张图片里没有二维码。';
+
+  @override
+  String get authRegistered => '账号已创建，请登录。';
+
+  @override
   String get scanUnknown => '未知';
 
   @override
@@ -1015,6 +1146,349 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get authHaveAccount => '已有账户？';
+
+  @override
+  String get chatPin => '置顶';
+
+  @override
+  String get chatArchive => '归档';
+
+  @override
+  String get chatUnarchive => '取消归档';
+
+  @override
+  String get chatDelete => '删除';
+
+  @override
+  String get chatDeleteTitle => '删除此聊天？';
+
+  @override
+  String get chatDeleteBody =>
+      '这会从你的列表中移除该聊天，并清除此手机上的消息。对方仍保留聊天记录。有新消息时它会重新出现。';
+
+  @override
+  String get chatArchived => '已归档';
+
+  @override
+  String get chatArchivedEmpty => '没有已归档的聊天';
+
+  @override
+  String get chatJoinGroup => '加入群组';
+
+  @override
+  String get chatCallEveryone => '呼叫所有人';
+
+  @override
+  String get chatCallSelected => '呼叫已选';
+
+  @override
+  String callRemoteEnded(String name) {
+    return '$name 结束了通话';
+  }
+
+  @override
+  String callRemoteCancelled(String name) {
+    return '$name 取消了通话';
+  }
+
+  @override
+  String callRemoteDeclined(String name) {
+    return '$name 拒绝了通话';
+  }
+
+  @override
+  String get callRemoteEndedUnknown => '通话已结束';
+
+  @override
+  String get chatGroupCreateTitle => '创建群组';
+
+  @override
+  String get chatGroupUpdateTitle => '编辑群组';
+
+  @override
+  String get chatGroupCreateButton => '创建';
+
+  @override
+  String get chatGroupNameHint => '修改群名称';
+
+  @override
+  String get chatGroupNoticeRules => '设置群公告或规则';
+
+  @override
+  String get chatGroupBackground => '群背景';
+
+  @override
+  String get chatGroupBackgroundHint => '选择聊天背景';
+
+  @override
+  String get chatGroupAlias => '我在群里的昵称';
+
+  @override
+  String get chatGroupAliasHint => '设置你在本群的显示名称';
+
+  @override
+  String get chatGroupAddMemberTitle => '添加成员';
+
+  @override
+  String get chatGroupAddMemberHint => '添加好友到此群';
+
+  @override
+  String get contactsGroupChat => '群聊';
+
+  @override
+  String get contactsGroupChatHint => '创建群组';
+
+  @override
+  String get contactsNewFriends => '新的朋友';
+
+  @override
+  String get contactsNewFriendsHint => '添加新朋友';
+
+  @override
+  String get contactsFaceToFace => '面对面建群';
+
+  @override
+  String get contactsFaceToFaceHint => '和身边的朋友加入群组';
+
+  @override
+  String get contactsSearchChats => '搜索';
+
+  @override
+  String get contactsRequestsTitle => '好友请求';
+
+  @override
+  String get friendInfoProfile => '资料';
+
+  @override
+  String get friendInfoProfileHint => '添加别名、电话、标签、备注';
+
+  @override
+  String get friendInfoMoments => '朋友圈';
+
+  @override
+  String get friendInfoSendMessage => '发消息';
+
+  @override
+  String get friendInfoVideoCall => '视频通话';
+
+  @override
+  String get friendInfoVoiceCall => '语音通话';
+
+  @override
+  String friendInfoId(String id) {
+    return 'ID: $id';
+  }
+
+  @override
+  String friendInfoRegion(String region) {
+    return '地区: $region';
+  }
+
+  @override
+  String get friendInfoRegionUnknown => '未知';
+
+  @override
+  String get contactsAddTitle => '添加联系人';
+
+  @override
+  String get contactsSearchAccount => '账号/手机号';
+
+  @override
+  String get contactsScanQr => '扫描二维码';
+
+  @override
+  String get contactsScanQrHint => '扫描好友的二维码';
+
+  @override
+  String get contactsMobile => '手机通讯录';
+
+  @override
+  String get contactsMobileHint => '从手机添加';
+
+  @override
+  String contactsMyId(String id) {
+    return '我的 IUQT ID: $id';
+  }
+
+  @override
+  String get contactsBlockUser => '拉黑';
+
+  @override
+  String get contactsBlockReport => '拉黑并举报';
+
+  @override
+  String get contactsActionUnavailable => '拉黑和举报暂不可用';
+
+  @override
+  String get featureNotReady => '暂未开放。';
+
+  @override
+  String get discoverCircleTitle => '我的好友圈';
+
+  @override
+  String get discoverCircleBody => '发现新朋友';
+
+  @override
+  String get discoverWorldTitle => '全球社区';
+
+  @override
+  String get discoverWorldBody => '与世界连接';
+
+  @override
+  String get discoverMediaTitle => '我的自媒体';
+
+  @override
+  String get discoverMediaBody => '查看你的内容';
+
+  @override
+  String get discoverBottleTitle => '漂流瓶';
+
+  @override
+  String get discoverBottleBody => '发现有趣内容';
+
+  @override
+  String get discoverGameTitle => '游戏';
+
+  @override
+  String get discoverGameBody => '玩有趣的游戏';
+
+  @override
+  String get discoverToolsTitle => '工具箱';
+
+  @override
+  String get discoverToolsBody => '更多实用工具';
+
+  @override
+  String get discoverShop => '商店';
+
+  @override
+  String get discoverMallTitle => 'IU 商城';
+
+  @override
+  String get discoverMallBody => '选购你喜欢的商品';
+
+  @override
+  String get mineTheme => '主题';
+
+  @override
+  String get mineThemeBody => '切换浅色和深色模式';
+
+  @override
+  String get mineDiamonds => '钻石';
+
+  @override
+  String get minePosts => '我的动态';
+
+  @override
+  String get mineCard => '卡包';
+
+  @override
+  String get mineSupport => '客服中心';
+
+  @override
+  String mineId(String id) {
+    return 'IUQT ID: $id';
+  }
+
+  @override
+  String mineGenderLine(String gender) {
+    return '性别: $gender';
+  }
+
+  @override
+  String get personalTitle => '个人信息';
+
+  @override
+  String get personalAvatar => '头像';
+
+  @override
+  String get personalName => '名字';
+
+  @override
+  String get personalArea => '地区';
+
+  @override
+  String get personalNoAddress => '暂无地址';
+
+  @override
+  String get personalPhone => '手机号';
+
+  @override
+  String get personalUserId => 'IUQT ID';
+
+  @override
+  String get personalQr => '我的二维码';
+
+  @override
+  String get personalSign => '签名';
+
+  @override
+  String get personalSignEmpty => '未设置';
+
+  @override
+  String get profilePhotoCamera => '拍照';
+
+  @override
+  String get profilePhotoGallery => '相册';
+
+  @override
+  String get photoUpdated => '头像已更新';
+
+  @override
+  String get settingsSecurity => '账号安全';
+
+  @override
+  String get settingsMyInfo => '我的信息与授权';
+
+  @override
+  String get settingsGeneral => '通用';
+
+  @override
+  String get settingsNotifications => '通知';
+
+  @override
+  String get settingsFriendsPermissions => '朋友权限';
+
+  @override
+  String get settingsStorage => '存储空间';
+
+  @override
+  String get settingsMore => '更多';
+
+  @override
+  String get settingsFeatures => '功能';
+
+  @override
+  String get settingsChats => '聊天';
+
+  @override
+  String get settingsCalls => '语音与视频通话';
+
+  @override
+  String get settingsChatHistory => '聊天记录管理';
+
+  @override
+  String get settingsOtherFeatures => '其他功能';
+
+  @override
+  String get settingsHelp => '帮助与关于';
+
+  @override
+  String get settingsFeedback => '帮助与反馈';
+
+  @override
+  String get settingsAbout => '关于';
+
+  @override
+  String settingsVersion(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String get settingsSwitchAccount => '切换账号';
+
+  @override
+  String get settingsSearch => '搜索';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -1088,6 +1562,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get commonDone => '完成';
 
   @override
+  String get mediaSaved => '已保存到相册';
+
+  @override
+  String get mediaSaveFailed => '无法保存这个文件。';
+
+  @override
   String get commonOk => '好';
 
   @override
@@ -1558,6 +2038,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatGroupPickFriends => '选择好友';
 
   @override
+  String get chatSelectMembers => '选择成员';
+
+  @override
   String get chatGroupCreateAction => '创建群聊';
 
   @override
@@ -1585,6 +2068,24 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatGroupMediaHint => '图片、视频和文件';
 
   @override
+  String get chatPrivateMedia => '聊天媒体';
+
+  @override
+  String get chatMediaImages => '图片';
+
+  @override
+  String get chatMediaVideos => '视频';
+
+  @override
+  String get chatMediaAudios => '音频';
+
+  @override
+  String get chatMediaFiles => '文件';
+
+  @override
+  String get chatMediaEmpty => '这里还没有内容';
+
+  @override
   String get chatSearchHistory => '搜索聊天记录';
 
   @override
@@ -1600,13 +2101,72 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatClearHistory => '清除记录';
 
   @override
-  String get chatClearHistoryBody => '这只会清除这台手机上的缓存消息，不会删除其他人的消息。';
+  String get chatClearHistoryBody => '这些消息会从你这边消失，包括对方已经读过的。对方仍然保留。之后的新消息仍会显示。';
+
+  @override
+  String get chatReply => '回复';
+
+  @override
+  String get chatCopy => '复制';
+
+  @override
+  String get chatDeleteForMe => '仅为我删除';
+
+  @override
+  String get chatDeleteForMeBody => '这条消息只从这台手机删除，对方仍然保留。';
+
+  @override
+  String get chatUnpin => '取消置顶';
+
+  @override
+  String get chatEdit => '编辑';
+
+  @override
+  String get chatEditing => '正在编辑';
+
+  @override
+  String get chatEdited => '已编辑';
+
+  @override
+  String get chatMessageDeleted => '此消息已删除';
+
+  @override
+  String get chatReplyDeleted => '原消息已删除';
+
+  @override
+  String get chatDeleteForEveryone => '为所有人删除';
+
+  @override
+  String get chatDeleteMessageTitle => '删除消息';
+
+  @override
+  String get chatDeleteChoiceBody => '仅为我删除只从你的手机移除。为所有人删除后对方也看不到。';
 
   @override
   String get chatMembers => '成员';
 
   @override
-  String get chatViewMembers => '查看全部';
+  String chatMemberHeading(int count) {
+    return '成员 ($count)';
+  }
+
+  @override
+  String get chatViewMembers => '查看全部成员';
+
+  @override
+  String get chatViewFullMembers => '查看全部成员';
+
+  @override
+  String get chatShowFewerMembers => '收起';
+
+  @override
+  String get chatStickyOnTop => '置顶';
+
+  @override
+  String get chatStickyHint => '将此聊天固定在列表顶部';
+
+  @override
+  String get chatArchiveHint => '从列表隐藏，搜索后可以打开';
 
   @override
   String chatSelectedCount(int count) {
@@ -1669,10 +2229,25 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get callRinging => '响铃中';
 
   @override
+  String get callConnecting => '连接中';
+
+  @override
+  String get callAddAfterAnswer => '等对方接通后再添加。';
+
+  @override
+  String get callShrink => '小窗';
+
+  @override
   String get callAccept => '接听';
 
   @override
   String get callDecline => '拒绝';
+
+  @override
+  String get callMinimize => '最小化';
+
+  @override
+  String get callReturn => '返回通话';
 
   @override
   String get callEnd => '挂断';
@@ -1690,7 +2265,16 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get callCamera => '摄像头';
 
   @override
+  String get callFlip => '翻转';
+
+  @override
   String get callAdd => '邀请';
+
+  @override
+  String get callAddPeople => '加入通话';
+
+  @override
+  String get callAddEmpty => '没有可以加入的人';
 
   @override
   String get callEnded => '通话已结束';
@@ -1895,6 +2479,27 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scanInvalid => '这不是 IUQT 的好友或群二维码。';
 
   @override
+  String get scanScannerTitle => '扫一扫';
+
+  @override
+  String get scanScannerSubtitle => '扫描二维码，快速打开、聊天或添加';
+
+  @override
+  String get scanPosition => '将二维码放入框内';
+
+  @override
+  String get scanMyQr => '我的二维码';
+
+  @override
+  String get scanAlbum => '相册';
+
+  @override
+  String get scanNoQr => '这张图片里没有二维码。';
+
+  @override
+  String get authRegistered => '账号已创建，请登录。';
+
+  @override
   String get scanUnknown => '未知';
 
   @override
@@ -2028,4 +2633,347 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get authHaveAccount => '已有账户？';
+
+  @override
+  String get chatPin => '置顶';
+
+  @override
+  String get chatArchive => '归档';
+
+  @override
+  String get chatUnarchive => '取消归档';
+
+  @override
+  String get chatDelete => '删除';
+
+  @override
+  String get chatDeleteTitle => '删除此聊天？';
+
+  @override
+  String get chatDeleteBody =>
+      '这会从你的列表中移除该聊天，并清除此手机上的消息。对方仍保留聊天记录。有新消息时它会重新出现。';
+
+  @override
+  String get chatArchived => '已归档';
+
+  @override
+  String get chatArchivedEmpty => '没有已归档的聊天';
+
+  @override
+  String get chatJoinGroup => '加入群组';
+
+  @override
+  String get chatCallEveryone => '呼叫所有人';
+
+  @override
+  String get chatCallSelected => '呼叫已选';
+
+  @override
+  String callRemoteEnded(String name) {
+    return '$name 结束了通话';
+  }
+
+  @override
+  String callRemoteCancelled(String name) {
+    return '$name 取消了通话';
+  }
+
+  @override
+  String callRemoteDeclined(String name) {
+    return '$name 拒绝了通话';
+  }
+
+  @override
+  String get callRemoteEndedUnknown => '通话已结束';
+
+  @override
+  String get chatGroupCreateTitle => '创建群组';
+
+  @override
+  String get chatGroupUpdateTitle => '编辑群组';
+
+  @override
+  String get chatGroupCreateButton => '创建';
+
+  @override
+  String get chatGroupNameHint => '修改群名称';
+
+  @override
+  String get chatGroupNoticeRules => '设置群公告或规则';
+
+  @override
+  String get chatGroupBackground => '群背景';
+
+  @override
+  String get chatGroupBackgroundHint => '选择聊天背景';
+
+  @override
+  String get chatGroupAlias => '我在群里的昵称';
+
+  @override
+  String get chatGroupAliasHint => '设置你在本群的显示名称';
+
+  @override
+  String get chatGroupAddMemberTitle => '添加成员';
+
+  @override
+  String get chatGroupAddMemberHint => '添加好友到此群';
+
+  @override
+  String get contactsGroupChat => '群聊';
+
+  @override
+  String get contactsGroupChatHint => '创建群组';
+
+  @override
+  String get contactsNewFriends => '新的朋友';
+
+  @override
+  String get contactsNewFriendsHint => '添加新朋友';
+
+  @override
+  String get contactsFaceToFace => '面对面建群';
+
+  @override
+  String get contactsFaceToFaceHint => '和身边的朋友加入群组';
+
+  @override
+  String get contactsSearchChats => '搜索';
+
+  @override
+  String get contactsRequestsTitle => '好友请求';
+
+  @override
+  String get friendInfoProfile => '资料';
+
+  @override
+  String get friendInfoProfileHint => '添加别名、电话、标签、备注';
+
+  @override
+  String get friendInfoMoments => '朋友圈';
+
+  @override
+  String get friendInfoSendMessage => '发消息';
+
+  @override
+  String get friendInfoVideoCall => '视频通话';
+
+  @override
+  String get friendInfoVoiceCall => '语音通话';
+
+  @override
+  String friendInfoId(String id) {
+    return 'ID: $id';
+  }
+
+  @override
+  String friendInfoRegion(String region) {
+    return '地区: $region';
+  }
+
+  @override
+  String get friendInfoRegionUnknown => '未知';
+
+  @override
+  String get contactsAddTitle => '添加联系人';
+
+  @override
+  String get contactsSearchAccount => '账号/手机号';
+
+  @override
+  String get contactsScanQr => '扫描二维码';
+
+  @override
+  String get contactsScanQrHint => '扫描好友的二维码';
+
+  @override
+  String get contactsMobile => '手机通讯录';
+
+  @override
+  String get contactsMobileHint => '从手机添加';
+
+  @override
+  String contactsMyId(String id) {
+    return '我的 IUQT ID: $id';
+  }
+
+  @override
+  String get contactsBlockUser => '拉黑';
+
+  @override
+  String get contactsBlockReport => '拉黑并举报';
+
+  @override
+  String get contactsActionUnavailable => '拉黑和举报暂不可用';
+
+  @override
+  String get featureNotReady => '暂未开放。';
+
+  @override
+  String get discoverCircleTitle => '我的好友圈';
+
+  @override
+  String get discoverCircleBody => '发现新朋友';
+
+  @override
+  String get discoverWorldTitle => '全球社区';
+
+  @override
+  String get discoverWorldBody => '与世界连接';
+
+  @override
+  String get discoverMediaTitle => '我的自媒体';
+
+  @override
+  String get discoverMediaBody => '查看你的内容';
+
+  @override
+  String get discoverBottleTitle => '漂流瓶';
+
+  @override
+  String get discoverBottleBody => '发现有趣内容';
+
+  @override
+  String get discoverGameTitle => '游戏';
+
+  @override
+  String get discoverGameBody => '玩有趣的游戏';
+
+  @override
+  String get discoverToolsTitle => '工具箱';
+
+  @override
+  String get discoverToolsBody => '更多实用工具';
+
+  @override
+  String get discoverShop => '商店';
+
+  @override
+  String get discoverMallTitle => 'IU 商城';
+
+  @override
+  String get discoverMallBody => '选购你喜欢的商品';
+
+  @override
+  String get mineTheme => '主题';
+
+  @override
+  String get mineThemeBody => '切换浅色和深色模式';
+
+  @override
+  String get mineDiamonds => '钻石';
+
+  @override
+  String get minePosts => '我的动态';
+
+  @override
+  String get mineCard => '卡包';
+
+  @override
+  String get mineSupport => '客服中心';
+
+  @override
+  String mineId(String id) {
+    return 'IUQT ID: $id';
+  }
+
+  @override
+  String mineGenderLine(String gender) {
+    return '性别: $gender';
+  }
+
+  @override
+  String get personalTitle => '个人信息';
+
+  @override
+  String get personalAvatar => '头像';
+
+  @override
+  String get personalName => '名字';
+
+  @override
+  String get personalArea => '地区';
+
+  @override
+  String get personalNoAddress => '暂无地址';
+
+  @override
+  String get personalPhone => '手机号';
+
+  @override
+  String get personalUserId => 'IUQT ID';
+
+  @override
+  String get personalQr => '我的二维码';
+
+  @override
+  String get personalSign => '签名';
+
+  @override
+  String get personalSignEmpty => '未设置';
+
+  @override
+  String get profilePhotoCamera => '拍照';
+
+  @override
+  String get profilePhotoGallery => '相册';
+
+  @override
+  String get photoUpdated => '头像已更新';
+
+  @override
+  String get settingsSecurity => '账号安全';
+
+  @override
+  String get settingsMyInfo => '我的信息与授权';
+
+  @override
+  String get settingsGeneral => '通用';
+
+  @override
+  String get settingsNotifications => '通知';
+
+  @override
+  String get settingsFriendsPermissions => '朋友权限';
+
+  @override
+  String get settingsStorage => '存储空间';
+
+  @override
+  String get settingsMore => '更多';
+
+  @override
+  String get settingsFeatures => '功能';
+
+  @override
+  String get settingsChats => '聊天';
+
+  @override
+  String get settingsCalls => '语音与视频通话';
+
+  @override
+  String get settingsChatHistory => '聊天记录管理';
+
+  @override
+  String get settingsOtherFeatures => '其他功能';
+
+  @override
+  String get settingsHelp => '帮助与关于';
+
+  @override
+  String get settingsFeedback => '帮助与反馈';
+
+  @override
+  String get settingsAbout => '关于';
+
+  @override
+  String settingsVersion(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String get settingsSwitchAccount => '切换账号';
+
+  @override
+  String get settingsSearch => '搜索';
 }

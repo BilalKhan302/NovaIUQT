@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:iuqt/app/core/localization/generated/app_localizations.dart';
-import 'package:iuqt/app/modules/auth_module/features/session/viewmodels/session_controller.dart';
+import 'package:iuqt/app/modules/chat_module/features/auth/session/viewmodels/session_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/viewmodels/conversation_list_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/viewmodels/thread_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/message_models.dart';

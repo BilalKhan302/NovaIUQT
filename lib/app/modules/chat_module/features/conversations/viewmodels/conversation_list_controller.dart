@@ -3,11 +3,16 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/errors/app_failure.dart';
-import '../../../../auth_module/features/session/viewmodels/session_controller.dart';
+import '../../../../../core/utils/json_parse.dart';
+import '../../../../../core/storage/storage_providers.dart';
+import '../../../../chat_module/features/auth/session/viewmodels/session_controller.dart';
 import '../../../shared/models/ws_events.dart';
 import '../../../shared/services/chat_socket_service.dart';
+import '../../../shared/services/chat_live_events.dart';
 import '../../../shared/services/chat_store.dart';
+import '../../../shared/chat_limits.dart';
 import '../../../shared/models/chat_message_item.dart';
+import '../../messages/group/models/group_models.dart';
 import '../../messages/individual/models/message_models.dart';
 import '../apis/chat_repository.dart';
 import '../models/conversation_models.dart';
@@ -59,26 +64,80 @@ final conversationListProvider =
 
 class ConversationListController extends AsyncNotifier<ConversationListState> {
   static const _pageSize = 20;
+  final Map<String, String> _hidden = {};
+  final Set<String> _opened = {};
+  final Map<String, int> _flagTicket = {};
+  String? _readingId;
+  var _refreshing = false;
+  String? _accountId;
 
   @override
   Future<ConversationListState> build() async {
+    ref.keepAlive();
+    _hidden
+      ..clear()
+      ..addAll(ref.read(preferencesServiceProvider).hiddenChats);
     final socket = ref.watch(chatSocketControllerProvider);
     final subscription = socket.events.listen(_onSocket);
     final resumes = socket.resumed.listen((_) {
       unawaited(refresh());
     });
+    final background = socket.backgrounded.listen((_) {
+      unawaited(refresh());
+    });
     ref.onDispose(subscription.cancel);
     ref.onDispose(resumes.cancel);
-    final cached = await ref.read(chatStoreProvider).conversations();
-    if (cached.isNotEmpty) {
-      final unread = cached.fold<int>(0, (sum, item) => sum + item.unreadCount);
-      if (socket.isConnected) unawaited(refresh());
-      return ConversationListState(
-        items: cached,
-        total: cached.length,
+    ref.onDispose(background.cancel);
+    ref.listen(sessionProvider, (previous, next) {
+      final before = previous?.value?.profile?.id;
+      final after = next.value?.profile?.id;
+      if (before == after) return;
+      if (before == null &&
+          after != null &&
+          (state.value?.items.isNotEmpty ?? false)) {
+        _accountId = after;
+        return;
+      }
+      ref.invalidateSelf();
+    });
+    final token = await ref.read(secureStorageProvider).readAccessToken();
+    if (token == null || token.isEmpty) {
+      return const ConversationListState(
+        items: [],
+        total: 0,
         offset: 0,
-        totalUnread: unread,
+        totalUnread: 0,
       );
+    }
+    final store = ref.read(chatStoreProvider);
+    await store.ready;
+    _accountId = ref.read(sessionProvider).value?.profile?.id;
+    final cached = await store.conversations();
+    if (cached.isNotEmpty) {
+      final items = _visible(cached);
+      final savedTotal = await store.readInboxTotal();
+      final total = savedTotal ??
+          (cached.length >= _pageSize ? cached.length + _pageSize : cached.length);
+      final local = ConversationListState(
+        items: items,
+        total: total < items.length ? items.length : total,
+        offset: items.length,
+        totalUnread: items.fold<int>(0, (sum, item) => sum + item.unreadCount),
+      );
+      _refreshing = true;
+      try {
+        final loaded = await _load();
+        if (!ref.mounted) return local;
+        return loaded.copyWith(
+          items: _mergeRefresh(items, loaded.items),
+          total: loaded.total,
+        );
+      } on AppFailure {
+        if (!ref.mounted) return local;
+        return local;
+      } finally {
+        _refreshing = false;
+      }
     }
     return _load();
   }
@@ -89,17 +148,136 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
         .listConversations(limit: _pageSize);
     final store = ref.read(chatStoreProvider);
     await store.saveConversations(page.items);
+    await _prefetchThreads(page.items, applyLive: false);
     final stored = await store.conversations();
     final byId = {for (final item in stored) item.conversationId: item};
     final unread = await ref.read(chatRepositoryProvider).unreadCount();
+    final cleared = page.items.fold<int>(
+      0,
+      (sum, item) =>
+          _opened.contains(item.conversationId) ? sum + item.unreadCount : sum,
+    );
+    final totalUnread = unread.totalUnread - cleared;
+    await store.saveInboxTotal(page.total);
+    final items = _visible([
+      for (final item in page.items) byId[item.conversationId] ?? item,
+    ]);
     return ConversationListState(
-      items: [
-        for (final item in page.items) byId[item.conversationId] ?? item,
-      ],
+      items: items,
       total: page.total,
       offset: page.offset,
-      totalUnread: unread.totalUnread,
+      totalUnread: totalUnread < 0 ? 0 : totalUnread,
     );
+  }
+
+  Future<void> _prefetchThreads(
+    List<ConversationSummary> source, {
+    bool applyLive = true,
+  }) async {
+    final account = _accountId;
+    final items = source.take(_pageSize).toList();
+    final store = ref.read(chatStoreProvider);
+    final repository = ref.read(chatRepositoryProvider);
+    const width = 4;
+    for (var start = 0; start < items.length; start += width) {
+      if (!ref.mounted || account != _accountId) return;
+      final end = start + width > items.length ? items.length : start + width;
+      await Future.wait([
+        for (final item in items.sublist(start, end))
+          _prefetchThread(
+            item,
+            account,
+            store,
+            repository,
+            applyLive: applyLive,
+          ),
+      ]);
+    }
+  }
+
+  Future<void> _prefetchThread(
+    ConversationSummary item,
+    String? account,
+    ChatStore store,
+    ChatRepository repository, {
+    required bool applyLive,
+  }) async {
+    if (!ref.mounted || account != _accountId) return;
+    final newest = await store.latestMessages(item.conversationId, 1);
+    final last = item.lastMessage;
+    if (newest.isNotEmpty &&
+        last != null &&
+        newest.last.messageId == last.messageId &&
+        newest.last.content == last.content &&
+        newest.last.edited == last.edited &&
+        newest.last.deleted == last.deleted) {
+      return;
+    }
+    try {
+      final page = await repository.history(
+        conversationId: item.conversationId,
+        limit: ChatLimits.messagePage,
+      );
+      if (!ref.mounted || account != _accountId) return;
+      await store.saveMessages(page.items);
+      final existing = await store.readCursor(item.conversationId);
+      if (existing == null) {
+        await store.saveCursor(
+          item.conversationId,
+          nextCursor: page.nextCursor,
+          hasMore: page.hasMore,
+        );
+      }
+      if (!applyLive) return;
+      final summary = await store.conversation(item.conversationId);
+      if (summary != null && ref.mounted && account == _accountId) {
+        replaceSummary(summary);
+      }
+    } catch (_) {}
+  }
+
+  void adoptHistory(List<HistoryMessage> messages) {
+    if (messages.isEmpty) return;
+    HistoryMessage? newest;
+    for (final message in messages) {
+      final at = message.createdAt;
+      final best = newest?.createdAt;
+      if (newest == null ||
+          (at != null && (best == null || at.isAfter(best)))) {
+        newest = message;
+      }
+    }
+    final message = newest;
+    if (message == null) return;
+    final current = state.value;
+    if (current == null) return;
+    final index = current.items.indexWhere(
+      (item) => item.conversationId == message.conversationId,
+    );
+    if (index < 0) return;
+    final existing = current.items[index];
+    final lastAt = existing.lastMessage?.createdAt;
+    final at = message.createdAt;
+    if (lastAt != null && at != null && at.isBefore(lastAt)) return;
+    if (existing.lastMessage?.messageId == message.messageId &&
+        existing.lastMessage?.status == message.status) {
+      return;
+    }
+    final updated = existing.copyWith(
+      lastMessage: LastMessagePreview(
+        messageId: message.messageId,
+        messageType: message.messageType,
+        senderId: message.senderId,
+        content: message.content,
+        sender: message.sender,
+        createdAt: message.createdAt,
+        mediaId: message.mediaId,
+        durationSeconds: message.durationSeconds,
+        status: message.status,
+      ),
+    );
+    final items = [...current.items]..[index] = updated;
+    state = AsyncData(current.copyWith(items: _visible(items)));
   }
 
   void applyCallPreview(ChatMessageItem item) {
@@ -121,20 +299,291 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
         else
           entry,
     ];
-    items.sort((a, b) {
-      final left = a.lastMessage?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final right = b.lastMessage?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return right.compareTo(left);
-    });
+    items.sort(compareInbox);
     state = AsyncData(current.copyWith(items: items));
   }
 
+  void reading(String conversationId, {required bool open}) {
+    if (open) {
+      _readingId = conversationId;
+      setUnread(conversationId, 0);
+      return;
+    }
+    if (_readingId == conversationId) _readingId = null;
+  }
+
+  void setUnread(String conversationId, int count) {
+    if (count <= 0) _opened.add(conversationId);
+    final current = state.value;
+    if (current == null) return;
+    final shown = _opened.contains(conversationId) ? 0 : count;
+    final items = [
+      for (final item in current.items)
+        if (item.conversationId == conversationId)
+          item.copyWith(unreadCount: shown)
+        else
+          item,
+    ];
+    state = AsyncData(
+      current.copyWith(
+        items: items,
+        totalUnread: items.fold<int>(0, (sum, item) => sum + item.unreadCount),
+      ),
+    );
+    final changed = items.where((item) => item.conversationId == conversationId);
+    unawaited(ref.read(chatStoreProvider).saveConversations(changed.toList()));
+  }
+
+  Future<void> togglePin(ConversationSummary item) {
+    return setPinned(item.conversationId, !item.pinned);
+  }
+
+  Future<void> toggleArchive(ConversationSummary item) {
+    return setArchived(item.conversationId, !item.archived);
+  }
+
+  Future<void> setPinned(String conversationId, bool pinned) {
+    return _commitFlag(
+      conversationId,
+      (current) => current.copyWith(pinned: pinned),
+      () => ref
+          .read(chatRepositoryProvider)
+          .setPinned(conversationId, pinned: pinned),
+    );
+  }
+
+  Future<void> archive(ConversationSummary item) {
+    return setArchived(item.conversationId, true);
+  }
+
+  Future<void> setArchived(String conversationId, bool archived) {
+    return _commitFlag(
+      conversationId,
+      (current) => current.copyWith(archived: archived),
+      () => ref
+          .read(chatRepositoryProvider)
+          .setArchived(conversationId, archived: archived),
+    );
+  }
+
+  Future<void> _commitFlag(
+    String conversationId,
+    ConversationSummary Function(ConversationSummary current) change,
+    Future<void> Function() request,
+  ) async {
+    final current =
+        _cached(conversationId) ??
+        await ref.read(chatStoreProvider).conversation(conversationId);
+    if (current == null || !ref.mounted) return;
+    final ticket = (_flagTicket[conversationId] ?? 0) + 1;
+    _flagTicket[conversationId] = ticket;
+    final saved = change(current);
+    _place(saved);
+    await ref.read(chatStoreProvider).saveConversations([saved]);
+    if (!ref.mounted || _flagTicket[conversationId] != ticket) return;
+    try {
+      await request();
+    } on AppFailure {
+      if (!ref.mounted || _flagTicket[conversationId] != ticket) return;
+      _place(current);
+      await ref.read(chatStoreProvider).saveConversations([current]);
+      rethrow;
+    }
+  }
+
+  ConversationSummary? _cached(String conversationId) {
+    final live = state.value?.items
+        .where((item) => item.conversationId == conversationId)
+        .firstOrNull;
+    if (live != null) return live;
+    return ref
+        .read(archivedChatsProvider)
+        .asData
+        ?.value
+        .where((item) => item.conversationId == conversationId)
+        .firstOrNull;
+  }
+
+  void _place(ConversationSummary saved) {
+    if (saved.archived) {
+      final inbox = state.value;
+      if (inbox != null) {
+        final items = [
+          for (final entry in inbox.items)
+            if (entry.conversationId != saved.conversationId) entry,
+        ];
+        state = AsyncData(
+          inbox.copyWith(
+            items: items,
+            totalUnread: items.fold<int>(
+              0,
+              (sum, item) => sum + item.unreadCount,
+            ),
+          ),
+        );
+      }
+      ref.read(archivedChatsProvider.notifier).remember(saved);
+      return;
+    }
+    ref.read(archivedChatsProvider.notifier).forget(saved.conversationId);
+    _showInInbox(saved);
+  }
+
+  void _showInInbox(ConversationSummary saved) {
+    final inbox = state.value;
+    if (inbox == null) return;
+    final items = _visible([
+      for (final entry in inbox.items)
+        if (entry.conversationId != saved.conversationId) entry,
+      saved,
+    ]);
+    state = AsyncData(
+      inbox.copyWith(
+        items: items,
+        totalUnread: items.fold<int>(0, (sum, item) => sum + item.unreadCount),
+      ),
+    );
+  }
+
+  Future<void> _afterLive(Future<void> write, String conversationId) async {
+    await write;
+    if (!ref.mounted || conversationId.isEmpty) return;
+    final summary = await ref.read(chatStoreProvider).conversation(conversationId);
+    if (!ref.mounted || summary == null) return;
+    replaceSummary(summary);
+  }
+
+  Future<void> _afterProfiles(Future<List<String>> write) async {
+    await write;
+    if (!ref.mounted) return;
+    final stored = await ref.read(chatStoreProvider).conversations();
+    final current = state.value;
+    if (!ref.mounted || current == null) return;
+    final byId = {for (final item in stored) item.conversationId: item};
+    state = AsyncData(
+      current.copyWith(
+        items: [
+          for (final item in current.items) byId[item.conversationId] ?? item,
+        ],
+      ),
+    );
+  }
+
+  Future<void> _forgetConversation(ConversationDeletedEvent event) async {
+    await ChatLiveEvents(ref).conversationDeleted(event);
+    if (!ref.mounted) return;
+    final current = state.value;
+    if (current == null) return;
+    final items = [
+      for (final item in current.items)
+        if (item.conversationId != event.conversationId) item,
+    ];
+    state = AsyncData(
+      current.copyWith(
+        items: items,
+        totalUnread: items.fold<int>(0, (sum, item) => sum + item.unreadCount),
+      ),
+    );
+  }
+
+  Future<void> _applyGroup(GroupResponse group) async {
+    final store = ref.read(chatStoreProvider);
+    await store.saveGroup(group);
+    final existing = await store.conversation(group.id);
+    if (!ref.mounted) return;
+    if (existing == null) {
+      await _reloadQuietly();
+      return;
+    }
+    final summary = existing.copyWith(
+      carriesLocalFlags: true,
+      name: group.name,
+      description: group.description,
+      imageMediaId: group.imageMediaId,
+      imageUrl: group.imageUrl ?? existing.imageUrl,
+      membersCount: group.members.length,
+      myRole: group.myRole,
+      canMessage: group.canMessage,
+    );
+    await store.saveConversations([summary]);
+    if (!ref.mounted) return;
+    replaceSummary(summary);
+  }
+
+  Future<void> _applyPeerCanMessage(String userId, bool allowed) async {
+    final changed = await ref
+        .read(chatStoreProvider)
+        .setPeerCanMessage(userId, allowed);
+    if (!ref.mounted) return;
+    for (final item in changed) {
+      replaceSummary(item);
+    }
+  }
+
+  Future<void> deleteChat(ConversationSummary item) async {
+    await ref.read(chatRepositoryProvider).deleteConversation(item.conversationId);
+    _hidden[item.conversationId] = item.lastMessage?.messageId ?? '';
+    await ref.read(preferencesServiceProvider).setHiddenChats(_hidden);
+    await ref.read(chatStoreProvider).clearThread(item.conversationId);
+    final current = state.value;
+    if (!ref.mounted || current == null) return;
+    final items = [
+      for (final entry in current.items)
+        if (entry.conversationId != item.conversationId) entry,
+    ];
+    state = AsyncData(
+      current.copyWith(
+        items: items,
+        totalUnread: items.fold<int>(0, (sum, item) => sum + item.unreadCount),
+      ),
+    );
+  }
+
+  List<ConversationSummary> _visible(List<ConversationSummary> items) {
+    final next = <ConversationSummary>[];
+    var changed = false;
+    for (final item in items) {
+      if (item.archived) continue;
+      final hidden = _hidden[item.conversationId];
+      if (hidden == null) {
+        next.add(_withoutBadge(item));
+        continue;
+      }
+      final current = item.lastMessage?.messageId ?? '';
+      if (hidden != current) {
+        _hidden.remove(item.conversationId);
+        changed = true;
+        next.add(_withoutBadge(item));
+      }
+    }
+    if (changed) {
+      unawaited(ref.read(preferencesServiceProvider).setHiddenChats(_hidden));
+    }
+    next.sort(compareInbox);
+    return next;
+  }
+
+  ConversationSummary _withoutBadge(ConversationSummary item) {
+    if (!_opened.contains(item.conversationId) || item.unreadCount == 0) {
+      return item;
+    }
+    return item.copyWith(unreadCount: 0);
+  }
+
   Future<void> refresh() async {
+    if (_refreshing) return;
+    _refreshing = true;
     final previous = state.value;
     try {
       final loaded = await _load();
       if (!ref.mounted) return;
-      state = AsyncData(loaded);
+      final shown = previous == null
+          ? loaded
+          : loaded.copyWith(
+              items: _mergeRefresh(previous.items, loaded.items),
+              total: loaded.total,
+            );
+      state = AsyncData(shown);
     } on AppFailure catch (failure) {
       if (!ref.mounted) return;
       if (previous == null) {
@@ -142,7 +591,33 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
       } else {
         state = AsyncData(previous.copyWith(failure: failure));
       }
+    } finally {
+      _refreshing = false;
     }
+  }
+
+  List<ConversationSummary> _mergeRefresh(
+    List<ConversationSummary> current,
+    List<ConversationSummary> latest,
+  ) {
+    final byId = {for (final item in latest) item.conversationId: item};
+    final merged = [
+      for (final item in current)
+        byId.remove(item.conversationId) ?? item,
+      ...byId.values,
+    ];
+    merged.sort(compareInbox);
+    return _visible(merged);
+  }
+
+  void replaceSummary(ConversationSummary summary) {
+    final current = state.value;
+    if (current == null) return;
+    final items = [
+      for (final item in current.items)
+        if (item.conversationId == summary.conversationId) summary else item,
+    ];
+    state = AsyncData(current.copyWith(items: _visible(items)));
   }
 
   Future<void> loadMore() async {
@@ -153,6 +628,17 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
       final page = await ref
           .read(chatRepositoryProvider)
           .listConversations(limit: _pageSize, offset: current.items.length);
+      if (page.items.isEmpty) {
+        await ref.read(chatStoreProvider).saveInboxTotal(current.items.length);
+        if (!ref.mounted) return;
+        state = AsyncData(
+          current.copyWith(
+            loadingMore: false,
+            total: current.items.length,
+          ),
+        );
+        return;
+      }
       final merged = [...current.items];
       for (final item in page.items) {
         if (merged.every(
@@ -161,11 +647,14 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
           merged.add(item);
         }
       }
-      await ref.read(chatStoreProvider).saveConversations(page.items);
+      final store = ref.read(chatStoreProvider);
+      await store.saveConversations(page.items);
+      await store.saveInboxTotal(page.total);
+      unawaited(_prefetchThreads(page.items));
       if (!ref.mounted) return;
       state = AsyncData(
         current.copyWith(
-          items: merged,
+          items: _visible(merged),
           total: page.total,
           offset: page.offset,
           loadingMore: false,
@@ -178,6 +667,28 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
   }
 
   void _onSocket(ServerWsEvent event) {
+    final live = ChatLiveEvents(ref);
+    switch (event) {
+      case MessageDeletedEvent():
+        unawaited(_afterLive(live.messageDeleted(event), event.conversationId));
+      case MessageEditedEvent(:final conversationId):
+        unawaited(_afterLive(live.messageEdited(event), conversationId));
+      case ConversationDeletedEvent():
+        unawaited(_forgetConversation(event));
+      case UserProfileUpdatedEvent():
+        unawaited(_afterProfiles(live.profileUpdated(event)));
+      case ContactNicknameUpdatedEvent():
+        unawaited(_afterProfiles(live.nicknameUpdated(event)));
+      case FriendLiveEvent(:final data):
+        live.friendChanged(event);
+        final userId = jsonString(data['user_id']);
+        final allowed = jsonBool(data['can_message']);
+        if (userId != null && allowed != null) {
+          unawaited(_applyPeerCanMessage(userId, allowed));
+        }
+      default:
+        break;
+    }
     final current = state.value;
     if (current == null) return;
     switch (event) {
@@ -194,7 +705,7 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
           for (final item in current.items)
             if (item.conversationId == conversationId)
               item.copyWith(
-                unreadCount: unreadCount,
+                unreadCount: _opened.contains(conversationId) ? 0 : unreadCount,
                 lastMessage: _readPreview(item.lastMessage, messageIds),
               )
             else
@@ -211,6 +722,40 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
         );
         unawaited(
           ref.read(chatStoreProvider).saveConversations(changed.toList()),
+        );
+        unawaited(
+          ref.read(chatStoreProvider).patchMessageStatus(
+            conversationId: conversationId,
+            messageIds: messageIds,
+            status: 'read',
+          ),
+        );
+      case MessageDeliveredEvent(:final conversationId, :final messageId):
+        unawaited(
+          ref.read(chatStoreProvider).patchMessageStatus(
+            conversationId: conversationId,
+            messageIds: [messageId],
+            status: 'delivered',
+          ),
+        );
+        state = AsyncData(
+          current.copyWith(
+            items: [
+              for (final item in current.items)
+                if (item.conversationId == conversationId &&
+                    item.lastMessage?.messageId == messageId)
+                  item.copyWith(
+                    lastMessage: item.lastMessage!.copyWith(
+                      status: mergeMessageStatus(
+                        item.lastMessage?.status ?? '',
+                        'delivered',
+                      ),
+                    ),
+                  )
+                else
+                  item,
+            ],
+          ),
         );
       case PresenceUpdateEvent(:final userId, :final online, :final lastSeenAt):
         state = AsyncData(
@@ -230,13 +775,17 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
             ],
           ),
         );
+        unawaited(
+          ref.read(chatStoreProvider).patchPresence(
+            userId,
+            online: online,
+            lastSeenAt: lastSeenAt,
+          ),
+        );
       case ConnectionReadyEvent():
         unawaited(_reloadQuietly());
       case GroupChangedEvent(:final group):
-        if (group != null) {
-          unawaited(ref.read(chatStoreProvider).saveGroup(group));
-        }
-        unawaited(_reloadQuietly());
+        if (group != null) unawaited(_applyGroup(group));
       default:
         break;
     }
@@ -262,27 +811,39 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
       (item) => item.conversationId == message.conversationId,
     );
     if (index < 0) {
-      unawaited(_reloadQuietly());
+      unawaited(_persistThenReload(message));
       return;
     }
+    if (incoming && _readingId != message.conversationId) {
+      _opened.remove(message.conversationId);
+    }
     final existing = current.items[index];
-    final unread =
+    final incomingCount =
         message.unreadCount ??
         (incoming ? existing.unreadCount + 1 : existing.unreadCount);
+    final unread = _opened.contains(message.conversationId) ? 0 : incomingCount;
     final updated = existing.copyWith(
       lastMessage: preview,
       unreadCount: unread,
     );
     final items = [...current.items]..[index] = updated;
-    items.sort((a, b) {
-      final left =
-          a.lastMessage?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final right =
-          b.lastMessage?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return right.compareTo(left);
-    });
+    items.sort(compareInbox);
     state = AsyncData(current.copyWith(items: items));
-    unawaited(ref.read(chatStoreProvider).saveConversations([updated]));
+    unawaited(_persistLive(message, updated));
+  }
+
+  Future<void> _persistLive(
+    SentMessage message,
+    ConversationSummary updated,
+  ) async {
+    final store = ref.read(chatStoreProvider);
+    await store.saveMessages([message.toHistory()]);
+    await store.saveConversations([updated]);
+  }
+
+  Future<void> _persistThenReload(SentMessage message) async {
+    await ref.read(chatStoreProvider).saveMessages([message.toHistory()]);
+    await _reloadQuietly();
   }
 
   LastMessagePreview? _readPreview(
@@ -301,5 +862,56 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
       if (!ref.mounted) return;
       state = AsyncData(loaded);
     } catch (_) {}
+  }
+}
+
+int compareInbox(ConversationSummary a, ConversationSummary b) {
+  if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+  final left = a.lastMessage?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+  final right = b.lastMessage?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+  return right.compareTo(left);
+}
+
+final archivedChatsProvider =
+    AsyncNotifierProvider<ArchivedChatsController, List<ConversationSummary>>(
+      ArchivedChatsController.new,
+    );
+
+class ArchivedChatsController extends AsyncNotifier<List<ConversationSummary>> {
+  @override
+  Future<List<ConversationSummary>> build() async {
+    final stored = await ref.read(chatStoreProvider).conversations();
+    final local = [for (final item in stored) if (item.archived) item];
+    try {
+      final page = await ref.read(chatRepositoryProvider).listArchived();
+      final remote = [
+        for (final item in page.items) item.copyWith(archived: true),
+      ];
+      await ref.read(chatStoreProvider).saveConversations(remote);
+      remote.sort(compareInbox);
+      return remote;
+    } on AppFailure {
+      local.sort(compareInbox);
+      return local;
+    }
+  }
+
+  void remember(ConversationSummary item) {
+    final current = state.value ?? const <ConversationSummary>[];
+    final next = [
+      item.copyWith(archived: true),
+      for (final entry in current)
+        if (entry.conversationId != item.conversationId) entry,
+    ]..sort(compareInbox);
+    state = AsyncData(next);
+  }
+
+  void forget(String conversationId) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData([
+      for (final item in current)
+        if (item.conversationId != conversationId) item,
+    ]);
   }
 }

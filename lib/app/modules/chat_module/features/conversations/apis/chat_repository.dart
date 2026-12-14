@@ -56,11 +56,15 @@ class ChatRepository {
   Future<SentMessage> sendText({
     required String conversationId,
     required String content,
+    String? replyToMessageId,
   }) {
     return guardApi(
       () => _api.sendText(
         conversationId: conversationId,
-        request: SendTextRequest(content: content),
+        request: SendTextRequest(
+          content: content,
+          replyToMessageId: replyToMessageId,
+        ),
       ),
     );
   }
@@ -70,6 +74,7 @@ class ChatRepository {
     required String mediaId,
     required String type,
     int? durationSeconds,
+    String? replyToMessageId,
   }) {
     return guardApi(
       () => _api.sendMedia(
@@ -78,9 +83,42 @@ class ChatRepository {
           mediaId: mediaId,
           type: type,
           durationSeconds: durationSeconds,
+          replyToMessageId: replyToMessageId,
         ),
       ),
     );
+  }
+
+  Future<MessageDeleteResult> deleteMessages({
+    required String conversationId,
+    required List<String> messageIds,
+    required bool forEveryone,
+  }) {
+    return guardApi(
+      () => _api.deleteMessages(
+        conversationId: conversationId,
+        messageIds: messageIds,
+        forEveryone: forEveryone,
+      ),
+    );
+  }
+
+  Future<SentMessage> editMessage({
+    required String conversationId,
+    required String messageId,
+    required String content,
+  }) {
+    return guardApi(
+      () => _api.editMessage(
+        conversationId: conversationId,
+        messageId: messageId,
+        content: content,
+      ),
+    );
+  }
+
+  Future<void> deleteConversation(String conversationId) {
+    return guardApi(() => _api.deleteConversation(conversationId));
   }
 
   Future<MarkReadResponse> markRead({
@@ -96,4 +134,22 @@ class ChatRepository {
   }
 
   Future<UnreadCountResponse> unreadCount() => guardApi(_api.unreadCount);
+
+  Future<ConversationPage> listArchived({int limit = 50, int offset = 0}) {
+    return guardApi(() => _api.listArchived(limit: limit, offset: offset));
+  }
+
+  Future<void> setPinned(String conversationId, {required bool pinned}) {
+    return guardApi(
+      () => pinned ? _api.pin(conversationId) : _api.unpin(conversationId),
+    );
+  }
+
+  Future<void> setArchived(String conversationId, {required bool archived}) {
+    return guardApi(
+      () => archived
+          ? _api.archive(conversationId)
+          : _api.unarchive(conversationId),
+    );
+  }
 }

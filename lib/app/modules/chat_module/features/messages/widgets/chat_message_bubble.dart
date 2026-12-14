@@ -1,4 +1,4 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:iuqt/app/core/widgets/cached_user_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
@@ -15,6 +15,7 @@ class ChatMessageBubble extends StatelessWidget {
     required this.mine,
     required this.showSender,
     this.showAvatar = true,
+    this.onRetry,
     super.key,
   });
 
@@ -22,6 +23,7 @@ class ChatMessageBubble extends StatelessWidget {
   final bool mine;
   final bool showSender;
   final bool showAvatar;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +85,51 @@ class ChatMessageBubble extends StatelessWidget {
                   ),
                 ),
               ),
+            if (message.deleted)
+              Text(
+                context.l10n.chatMessageDeleted,
+                style: TextStyle(
+                  fontSize: 14.sp,
+                  fontStyle: FontStyle.italic,
+                  color: dark && !mine ? Colors.white70 : AppColors.inkMuted,
+                ),
+              )
+            else ...[
+            if (message.replyToId != null)
+              Container(
+                width: double.infinity,
+                margin: EdgeInsets.only(
+                  bottom: 6.h,
+                  left: media ? 8.w : 0,
+                  right: media ? 8.w : 0,
+                  top: media ? 8.h : 0,
+                ),
+                padding: EdgeInsets.fromLTRB(8.w, 4.h, 8.w, 4.h),
+                decoration: BoxDecoration(
+                  color: AppColors.gradientViolet.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8.r),
+                  border: const Border(
+                    left: BorderSide(color: AppColors.gradientViolet, width: 3),
+                  ),
+                ),
+                child: Text(
+                  message.replyDeleted
+                      ? context.l10n.chatReplyDeleted
+                      : switch (message.replyType) {
+                          'image' => context.l10n.chatPreviewImage,
+                          'video' => context.l10n.chatPreviewVideo,
+                          'audio' => context.l10n.chatPreviewAudio,
+                          _ => message.replyPreview ?? '',
+                        },
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    color: AppColors.gradientViolet,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             if (media)
               Stack(
                 children: [
@@ -101,6 +148,7 @@ class ChatMessageBubble extends StatelessWidget {
                           message: message,
                           mine: mine,
                           onMedia: true,
+                          onRetry: onRetry,
                         ),
                       ),
                     ),
@@ -120,7 +168,12 @@ class ChatMessageBubble extends StatelessWidget {
               ),
             if (!media) ...[
               SizedBox(height: 4.h),
-              ChatMessageMeta(message: message, mine: mine),
+              ChatMessageMeta(
+                message: message,
+                mine: mine,
+                onRetry: onRetry,
+              ),
+            ],
             ],
           ],
         ),
@@ -144,7 +197,7 @@ class ChatMessageBubble extends StatelessWidget {
               radius: 14.r,
               backgroundColor: AppColors.theirsBubble,
               backgroundImage: image != null && image.startsWith('https')
-                  ? CachedNetworkImageProvider(image)
+                  ? cachedUserImage(image)
                   : null,
               child: image != null && image.startsWith('https')
                   ? null
@@ -173,12 +226,14 @@ class ChatMessageMeta extends StatelessWidget {
     required this.message,
     required this.mine,
     this.onMedia = false,
+    this.onRetry,
     super.key,
   });
 
   final ChatMessageItem message;
   final bool mine;
   final bool onMedia;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -190,13 +245,29 @@ class ChatMessageMeta extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (message.edited) ...[
+          Text(
+            context.l10n.chatEdited,
+            style: TextStyle(fontSize: 11.sp, color: color, fontStyle: FontStyle.italic),
+          ),
+          SizedBox(width: 4.w),
+        ],
         Text(time, style: TextStyle(fontSize: 11.sp, color: color)),
         if (mine) ...[
           SizedBox(width: 4.w),
-          Icon(
-            _statusIcon(message.status),
-            size: 14.r,
-            color: _statusColor(message.status, onMedia),
+          GestureDetector(
+            onTap: message.status == 'failed' ? onRetry : null,
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+              padding: EdgeInsets.only(left: 2.w),
+              child: Icon(
+                message.status == 'failed'
+                    ? Icons.refresh
+                    : _statusIcon(message.status),
+                size: message.status == 'failed' ? 16.r : 14.r,
+                color: _statusColor(message.status, onMedia),
+              ),
+            ),
           ),
         ],
       ],

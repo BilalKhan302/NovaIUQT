@@ -6,4 +6,6 @@ abstract final class StorageKeys {
   static const refreshToken = 'refresh_token';
   static const accessTokenExpiresAt = 'access_token_expires_at';
   static const refreshTokenExpiresAt = 'refresh_token_expires_at';
+  static const hiddenChats = 'hidden_chats_v1';
+  static const cachedProfile = 'cached_profile';
 }

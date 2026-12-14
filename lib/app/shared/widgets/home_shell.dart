@@ -47,6 +47,7 @@ class HomeShell extends ConsumerWidget {
     ];
 
     void select(int index) {
+      FocusManager.instance.primaryFocus?.unfocus();
       navigationShell.goBranch(
         index,
         initialLocation: index == navigationShell.currentIndex,
@@ -75,6 +76,7 @@ class HomeShell extends ConsumerWidget {
 
     if (wide) {
       return Scaffold(
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: Row(
             children: [
@@ -101,7 +103,8 @@ class HomeShell extends ConsumerWidget {
     final clearance = appBottomBarClearance(context);
     final media = MediaQuery.of(context);
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      resizeToAvoidBottomInset: false,
+      backgroundColor: Colors.white,
       body: MediaQuery(
         data: media.copyWith(
           padding: media.padding.copyWith(bottom: clearance),

@@ -50,6 +50,13 @@ class HistoryMessage {
     this.url,
     this.durationSeconds,
     this.localPath,
+    this.replyToId,
+    this.replyPreview,
+    this.replyType,
+    this.replyDeleted = false,
+    this.edited = false,
+    this.editedAt,
+    this.deleted = false,
   });
 
   final String messageId;
@@ -66,11 +73,19 @@ class HistoryMessage {
   final String? url;
   final int? durationSeconds;
   final String? localPath;
+  final String? replyToId;
+  final String? replyPreview;
+  final String? replyType;
+  final bool replyDeleted;
+  final bool edited;
+  final DateTime? editedAt;
+  final bool deleted;
 
   factory HistoryMessage.fromJson(Map<String, dynamic> json) {
     final sender = jsonMap(json['sender']);
+    final reply = readReply(json);
     return HistoryMessage(
-      messageId: jsonString(json['message_id']) ?? '',
+      messageId: jsonString(json['message_id']) ?? jsonString(json['id']) ?? '',
       conversationId: jsonString(json['conversation_id']) ?? '',
       senderId: jsonString(json['sender_id']) ?? '',
       receiverId: jsonString(json['receiver_id']),
@@ -84,6 +99,13 @@ class HistoryMessage {
       url: jsonString(json['url']),
       durationSeconds: jsonInt(json['duration_seconds']),
       localPath: jsonString(json['local_path']),
+      replyToId: reply.id,
+      replyPreview: reply.preview,
+      replyType: reply.type,
+      replyDeleted: reply.deleted,
+      edited: jsonBool(json['edited']) ?? false,
+      editedAt: jsonDate(json['edited_at']),
+      deleted: jsonBool(json['deleted']) ?? false,
     );
   }
 
@@ -102,7 +124,43 @@ class HistoryMessage {
     'url': url,
     'duration_seconds': durationSeconds,
     'local_path': localPath,
+    'reply_to_message_id': replyToId,
+    'reply_to_id': replyToId,
+    'reply_preview': replyPreview,
+    'reply_type': replyType,
+    'reply_deleted': replyDeleted,
+    'edited': edited,
+    'edited_at': editedAt?.toUtc().toIso8601String(),
+    'deleted': deleted,
   };
+}
+
+/// Quote fields from a history row, a send response, or a row saved on this phone.
+class ReplySnapshot {
+  const ReplySnapshot({this.id, this.preview, this.type, this.deleted = false});
+
+  final String? id;
+  final String? preview;
+  final String? type;
+  final bool deleted;
+}
+
+ReplySnapshot readReply(Map<String, dynamic> json) {
+  final quote = jsonMap(json['reply_to']);
+  final id =
+      jsonString(json['reply_to_message_id']) ??
+      jsonString(json['reply_to_id']) ??
+      (quote == null ? null : jsonString(quote['message_id']));
+  final deleted =
+      jsonBool(quote?['deleted']) ?? jsonBool(json['reply_deleted']) ?? false;
+  return ReplySnapshot(
+    id: id,
+    preview: deleted
+        ? null
+        : (jsonString(quote?['content']) ?? jsonString(json['reply_preview'])),
+    type: jsonString(quote?['message_type']) ?? jsonString(json['reply_type']),
+    deleted: deleted,
+  );
 }
 
 class MessageHistoryPage {
@@ -151,11 +209,16 @@ class MessageHistoryPage {
 }
 
 class SendTextRequest {
-  const SendTextRequest({required this.content});
+  const SendTextRequest({required this.content, this.replyToMessageId});
 
   final String content;
+  final String? replyToMessageId;
 
-  Map<String, dynamic> toJson() => {'content': content};
+  Map<String, dynamic> toJson() => {
+    'content': content,
+    if (replyToMessageId != null && replyToMessageId!.isNotEmpty)
+      'reply_to_message_id': replyToMessageId,
+  };
 }
 
 class SendMediaMessageRequest {
@@ -163,17 +226,47 @@ class SendMediaMessageRequest {
     required this.mediaId,
     required this.type,
     this.durationSeconds,
+    this.replyToMessageId,
   });
 
   final String mediaId;
   final String type;
   final int? durationSeconds;
+  final String? replyToMessageId;
 
   Map<String, dynamic> toJson() => {
     'media_id': mediaId,
     'type': type,
     if (durationSeconds != null) 'duration_seconds': durationSeconds,
+    if (replyToMessageId != null && replyToMessageId!.isNotEmpty)
+      'reply_to_message_id': replyToMessageId,
   };
+}
+
+class MessageDeleteResult {
+  const MessageDeleteResult({
+    required this.conversationId,
+    required this.messageIds,
+    required this.forEveryone,
+    this.deletedAt,
+    this.userId,
+  });
+
+  final String conversationId;
+  final List<String> messageIds;
+  final bool forEveryone;
+  final DateTime? deletedAt;
+  final String? userId;
+
+  factory MessageDeleteResult.fromJson(Map<String, dynamic> json) {
+    return MessageDeleteResult(
+      conversationId: jsonString(json['conversation_id']) ?? '',
+      messageIds: jsonStringList(json['message_ids']),
+      forEveryone: jsonBool(json['for_everyone']) ?? false,
+      deletedAt: jsonDate(json['deleted_at']),
+      userId: jsonString(json['user_id']),
+    );
+  }
 }
 
 class SentMessage {
@@ -193,6 +286,13 @@ class SentMessage {
     this.updatedAt,
     this.cursor,
     this.unreadCount,
+    this.replyToId,
+    this.replyPreview,
+    this.replyType,
+    this.replyDeleted = false,
+    this.edited = false,
+    this.editedAt,
+    this.deleted = false,
   });
 
   final String id;
@@ -210,6 +310,13 @@ class SentMessage {
   final DateTime? updatedAt;
   final String? cursor;
   final int? unreadCount;
+  final String? replyToId;
+  final String? replyPreview;
+  final String? replyType;
+  final bool replyDeleted;
+  final bool edited;
+  final DateTime? editedAt;
+  final bool deleted;
 
   HistoryMessage toHistory() {
     return HistoryMessage(
@@ -226,6 +333,13 @@ class SentMessage {
       mediaId: mediaId,
       url: url,
       durationSeconds: durationSeconds,
+      replyToId: replyToId,
+      replyPreview: replyPreview,
+      replyType: replyType,
+      replyDeleted: replyDeleted,
+      edited: edited,
+      editedAt: editedAt,
+      deleted: deleted,
     );
   }
 
@@ -235,6 +349,7 @@ class SentMessage {
       throw const FormatException('Message is missing id');
     }
     final sender = jsonMap(json['sender']);
+    final reply = readReply(json);
     return SentMessage(
       id: id,
       conversationId: jsonString(json['conversation_id']) ?? '',
@@ -251,6 +366,13 @@ class SentMessage {
       updatedAt: jsonDate(json['updated_at']),
       cursor: jsonString(json['cursor']),
       unreadCount: jsonInt(json['unread_count']),
+      replyToId: reply.id,
+      replyPreview: reply.preview,
+      replyType: reply.type,
+      replyDeleted: reply.deleted,
+      edited: jsonBool(json['edited']) ?? false,
+      editedAt: jsonDate(json['edited_at']),
+      deleted: jsonBool(json['deleted']) ?? false,
     );
   }
 
@@ -270,6 +392,13 @@ class SentMessage {
     'updated_at': updatedAt?.toUtc().toIso8601String(),
     'cursor': cursor,
     'unread_count': unreadCount,
+    'reply_to_message_id': replyToId,
+    'reply_preview': replyPreview,
+    'reply_type': replyType,
+    'reply_deleted': replyDeleted,
+    'edited': edited,
+    'edited_at': editedAt?.toUtc().toIso8601String(),
+    'deleted': deleted,
   };
 }
 
