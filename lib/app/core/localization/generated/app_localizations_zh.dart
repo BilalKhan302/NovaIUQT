@@ -426,6 +426,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatCannotMessage => '你们已不再是好友。历史记录仍可阅读，但不能发送新消息。';
 
   @override
+  String get chatBlockedMine => '你已拉黑对方。解除拉黑后才能发送消息。';
+
+  @override
+  String get chatBlockedTheirs => '对方已将你拉黑，无法发送消息。';
+
+  @override
   String get chatTypeMessage => '输入消息';
 
   @override
@@ -683,7 +689,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String chatSelectedCount(int count) {
-    return '已选择：$count';
+    return '已选择 $count';
   }
 
   @override
@@ -1489,6 +1495,91 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSearch => '搜索';
+
+  @override
+  String get sessionReplaced => '此账号已在其他设备登录。请重新登录以继续。';
+
+  @override
+  String get chatClearCache => '清除缓存';
+
+  @override
+  String get chatClearCacheBody => '这会删除此手机上下载的图片、视频和语音。消息会保留，文件可以重新下载。';
+
+  @override
+  String get chatClearCacheDone => '已清除下载的文件。';
+
+  @override
+  String get chatForward => '转发';
+
+  @override
+  String get chatForwarded => '已转发';
+
+  @override
+  String get chatForwardedMany => '转发多次';
+
+  @override
+  String get chatForwardLimit => '最多选择 20 条仍可转发的消息。';
+
+  @override
+  String get chatPin24h => '置顶 24 小时';
+
+  @override
+  String get chatPin7d => '置顶 7 天';
+
+  @override
+  String get chatPin30d => '置顶 30 天';
+
+  @override
+  String get chatShareContact => '分享联系人';
+
+  @override
+  String get chatContactCard => '联系人';
+
+  @override
+  String get chatAddFriend => '添加好友';
+
+  @override
+  String get chatMessageContact => '发消息';
+
+  @override
+  String get chatMyContact => '我的名片';
+
+  @override
+  String get chatNickname => '备注';
+
+  @override
+  String get chatNicknameHint => '只有你能看到这个名字';
+
+  @override
+  String get chatNicknameSaved => '备注已保存';
+
+  @override
+  String get chatNicknameCleared => '备注已清除';
+
+  @override
+  String get chatSearchDate => '按日期搜索';
+
+  @override
+  String get chatSearchRange => '日期范围';
+
+  @override
+  String get chatSearchEmpty => '没有匹配的消息';
+
+  @override
+  String get chatGalleryLinks => '链接';
+
+  @override
+  String get chatPreviewContact => '联系人';
+
+  @override
+  String chatPreviewContactNamed(String name) {
+    return '联系人：$name';
+  }
+
+  @override
+  String chatDeleteMixed(int eligible, int total) {
+    return '$total 条中有 $eligible 条可以为所有人删除';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -1913,6 +2004,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatCannotMessage => '你们已不再是好友。历史记录仍可阅读，但不能发送新消息。';
 
   @override
+  String get chatBlockedMine => '你已拉黑对方。解除拉黑后才能发送消息。';
+
+  @override
+  String get chatBlockedTheirs => '对方已将你拉黑，无法发送消息。';
+
+  @override
   String get chatTypeMessage => '输入消息';
 
   @override
@@ -2170,7 +2267,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String chatSelectedCount(int count) {
-    return '已选择：$count';
+    return '已选择 $count';
   }
 
   @override
@@ -2976,4 +3073,89 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsSearch => '搜索';
+
+  @override
+  String get sessionReplaced => '此账号已在其他设备登录。请重新登录以继续。';
+
+  @override
+  String get chatClearCache => '清除缓存';
+
+  @override
+  String get chatClearCacheBody => '这会删除此手机上下载的图片、视频和语音。消息会保留，文件可以重新下载。';
+
+  @override
+  String get chatClearCacheDone => '已清除下载的文件。';
+
+  @override
+  String get chatForward => '转发';
+
+  @override
+  String get chatForwarded => '已转发';
+
+  @override
+  String get chatForwardedMany => '转发多次';
+
+  @override
+  String get chatForwardLimit => '最多选择 20 条仍可转发的消息。';
+
+  @override
+  String get chatPin24h => '置顶 24 小时';
+
+  @override
+  String get chatPin7d => '置顶 7 天';
+
+  @override
+  String get chatPin30d => '置顶 30 天';
+
+  @override
+  String get chatShareContact => '分享联系人';
+
+  @override
+  String get chatContactCard => '联系人';
+
+  @override
+  String get chatAddFriend => '添加好友';
+
+  @override
+  String get chatMessageContact => '发消息';
+
+  @override
+  String get chatMyContact => '我的名片';
+
+  @override
+  String get chatNickname => '备注';
+
+  @override
+  String get chatNicknameHint => '只有你能看到这个名字';
+
+  @override
+  String get chatNicknameSaved => '备注已保存';
+
+  @override
+  String get chatNicknameCleared => '备注已清除';
+
+  @override
+  String get chatSearchDate => '按日期搜索';
+
+  @override
+  String get chatSearchRange => '日期范围';
+
+  @override
+  String get chatSearchEmpty => '没有匹配的消息';
+
+  @override
+  String get chatGalleryLinks => '链接';
+
+  @override
+  String get chatPreviewContact => '联系人';
+
+  @override
+  String chatPreviewContactNamed(String name) {
+    return '联系人：$name';
+  }
+
+  @override
+  String chatDeleteMixed(int eligible, int total) {
+    return '$total 条中有 $eligible 条可以为所有人删除';
+  }
 }

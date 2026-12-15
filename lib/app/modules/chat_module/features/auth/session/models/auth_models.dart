@@ -143,6 +143,7 @@ class LoginVerifyResponse {
     this.message,
     this.accessTokenExpiresAt,
     this.refreshTokenExpiresAt,
+    this.sessionId,
   });
 
   final String? message;
@@ -150,6 +151,7 @@ class LoginVerifyResponse {
   final String refreshToken;
   final DateTime? accessTokenExpiresAt;
   final DateTime? refreshTokenExpiresAt;
+  final String? sessionId;
   final UserProfile user;
 
   factory LoginVerifyResponse.fromJson(Map<String, dynamic> json) {
@@ -165,6 +167,7 @@ class LoginVerifyResponse {
       refreshToken: refresh,
       accessTokenExpiresAt: jsonDate(json['access_token_expires_at']),
       refreshTokenExpiresAt: jsonDate(json['refresh_token_expires_at']),
+      sessionId: jsonString(json['session_id']),
       user: UserProfile.fromJson(user),
     );
   }

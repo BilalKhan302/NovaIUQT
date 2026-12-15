@@ -1,3 +1,6 @@
+// Chat info is a ConsumerWidget, so context.mounted is the mounted check.
+// ignore_for_file: use_build_context_synchronously
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -25,8 +28,12 @@ import 'package:iuqt/app/modules/chat_module/features/messages/group/views/group
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/viewmodels/thread_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/scan/models/qr_payload.dart';
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
+import 'package:iuqt/app/core/widgets/themed_dialog.dart';
+import 'package:iuqt/app/modules/chat_module/features/contacts/apis/contact_repositories.dart';
+import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
 import 'chat_add_members_screen.dart';
-import 'chat_thread_tools.dart';
+import 'media_gallery_screen.dart';
+import 'message_search_screen.dart';
 
 const _headerBg =
     'assets/iuqt_icons/chatModuleIcons/bg_gradient_screens/chat_module_main_screens_bg.png';
@@ -187,7 +194,7 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => ChatThreadMediaScreen(
+                            builder: (_) => MediaGalleryScreen(
                               conversationId: widget.conversationId,
                               isGroup: widget.isGroup,
                             ),
@@ -202,18 +209,35 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => ChatHistorySearchScreen(
+                            builder: (_) => MessageSearchScreen(
                               conversationId: widget.conversationId,
+                              title: widget.title,
+                              peerId: widget.peerId,
+                              imageUrl: widget.imageUrl,
+                              kind: widget.isGroup ? 'group' : null,
                             ),
                           ),
                         );
                       },
                     ),
+                    if (!widget.isGroup && widget.peerId != null)
+                      _Row(
+                        iconData: Icons.badge_outlined,
+                        title: l10n.chatNickname,
+                        subtitle: summary?.participant?.nickname ?? l10n.chatNicknameHint,
+                        onTap: () => _nickname(widget.peerId!),
+                      ),
+                    _Row(
+                      iconData: Icons.history,
+                      title: l10n.chatClearHistory,
+                      subtitle: l10n.chatClearHistoryBody,
+                      onTap: _clear,
+                    ),
                     _Row(
                       icon: '$_infoIcons/storage_management.svg',
-                      title: l10n.chatStorage,
-                      subtitle: l10n.chatStorageHint,
-                      onTap: _clear,
+                      title: l10n.chatClearCache,
+                      subtitle: l10n.chatClearCacheBody,
+                      onTap: _clearCache,
                     ),
                   ],
                 ),
@@ -411,17 +435,70 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
         confirm: l10n.chatClearHistory,
       ),
     );
-    if (yes != true || !mounted) return;
+    if (yes != true || !context.mounted) return;
     final failure = await ref
         .read(threadProvider(widget.conversationId).notifier)
         .clearForMe();
-    if (!mounted) return;
+    if (!context.mounted) return;
     if (failure != null) {
       context.showMessage(failureMessage(context.l10n, failure));
       return;
     }
-    ref.invalidate(threadProvider(widget.conversationId));
-    ref.invalidate(conversationListProvider);
+    context.showMessage(context.l10n.chatClearHistory, success: true);
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _clearCache() async {
+    final l10n = context.l10n;
+    final yes = await showThemedConfirm(
+      context,
+      title: l10n.chatClearCache,
+      body: l10n.chatClearCacheBody,
+      cancel: l10n.commonCancel,
+      confirm: l10n.chatClearCache,
+    );
+    if (!yes || !context.mounted) return;
+    await ref.read(chatStoreProvider).clearCachedFiles(widget.conversationId);
+    if (!context.mounted) return;
+    context.showMessage(l10n.chatClearCacheDone, success: true);
+  }
+
+  Future<void> _nickname(String userId) async {
+    final l10n = context.l10n;
+    final current = _conversation(ref, widget.conversationId)?.participant?.nickname ?? '';
+    final field = TextEditingController(text: current);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (context) => _AppDialog(
+        title: l10n.chatNickname,
+        field: field,
+        cancel: l10n.commonCancel,
+        confirm: l10n.commonSave,
+        result: () => field.text.trim(),
+      ),
+    );
+    field.dispose();
+    if (saved == null || !context.mounted) return;
+    try {
+      if (saved.isEmpty) {
+        await ref.read(friendRepositoryProvider).clearNickname(userId);
+      } else {
+        await ref.read(friendRepositoryProvider).setNickname(userId, saved);
+      }
+      await ref.read(chatStoreProvider).patchParticipant(
+        userId,
+        nickname: saved.isEmpty ? null : saved,
+        clearNickname: saved.isEmpty,
+      );
+      if (!context.mounted) return;
+      context.showMessage(
+        saved.isEmpty ? l10n.chatNicknameCleared : l10n.chatNicknameSaved,
+        success: true,
+      );
+    } on AppFailure catch (failure) {
+      if (!context.mounted) return;
+      context.showMessage(failureMessage(context.l10n, failure));
+    }
   }
 
   Future<void> _editNotice(GroupResponse group) async {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/constants/api_paths.dart';
 import '../../../../../core/network/network.dart';
+import '../../messages/individual/models/chat_feature_models.dart';
 import '../../messages/individual/models/message_models.dart';
 import '../models/conversation_models.dart';
 
@@ -42,12 +43,14 @@ class ChatApi {
     required String conversationId,
     int limit = 30,
     String? cursor,
+    String direction = 'latest',
     CancelToken? cancelToken,
   }) async {
     final response = await _dio.get<Map<String, dynamic>>(
       ApiPaths.messages(conversationId),
       queryParameters: {
         'limit': limit,
+        'direction': direction,
         if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
       },
       cancelToken: cancelToken,
@@ -153,6 +156,137 @@ class ChatApi {
       ApiPaths.conversationArchive(conversationId),
     );
     return response.data ?? {};
+  }
+
+  Future<PinChange> pinMessage({
+    required String conversationId,
+    required String messageId,
+    required String duration,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiPaths.messagePin(conversationId, messageId),
+      data: {'duration': duration},
+    );
+    return PinChange.fromJson(response.data ?? {});
+  }
+
+  Future<PinChange> unpinMessage({
+    required String conversationId,
+    required String messageId,
+  }) async {
+    final response = await _dio.delete<Map<String, dynamic>>(
+      ApiPaths.messagePin(conversationId, messageId),
+    );
+    return PinChange.fromJson(response.data ?? {});
+  }
+
+  Future<List<PinnedMessage>> listPins(String conversationId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      ApiPaths.conversationPins(conversationId),
+    );
+    return readPinnedMessages(response.data?['items']);
+  }
+
+  Future<MediaGalleryPage> media({
+    required String conversationId,
+    required String type,
+    int limit = 20,
+    String? cursor,
+    bool? includeCounts,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      ApiPaths.conversationMedia(conversationId),
+      queryParameters: {
+        'type': type,
+        'limit': limit,
+        'cursor': ?((cursor == null || cursor.isEmpty) ? null : cursor),
+        'include_counts': ?includeCounts,
+      },
+    );
+    return MediaGalleryPage.fromJson(response.data ?? {});
+  }
+
+  Future<MessageSearchPage> searchMessages({
+    required String conversationId,
+    String? query,
+    String? date,
+    String? dateFrom,
+    String? dateTo,
+    required int tzOffsetMinutes,
+    int limit = 20,
+    String? cursor,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      ApiPaths.messageSearch(conversationId),
+      queryParameters: {
+        if (query != null && query.isNotEmpty) 'q': query,
+        if (date != null && date.isNotEmpty) 'date': date,
+        if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
+        if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
+        'tz_offset_minutes': tzOffsetMinutes,
+        'limit': limit,
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+      },
+    );
+    return MessageSearchPage.fromJson(response.data ?? {});
+  }
+
+  Future<AroundPage> around({
+    required String conversationId,
+    required String messageId,
+    int before = 20,
+    int after = 20,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      ApiPaths.messageAround(conversationId, messageId),
+      queryParameters: {'before': before, 'after': after},
+    );
+    return AroundPage.fromJson(response.data ?? {});
+  }
+
+  Future<ForwardResult> forwardMessages({
+    required String sourceConversationId,
+    required List<String> messageIds,
+    List<String> targetUserIds = const [],
+    List<String> targetConversationIds = const [],
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiPaths.forwardMessages,
+      data: {
+        'source_conversation_id': sourceConversationId,
+        'message_ids': messageIds,
+        'target_user_ids': targetUserIds,
+        'target_conversation_ids': targetConversationIds,
+      },
+    );
+    return ForwardResult.fromJson(response.data ?? {});
+  }
+
+  Future<ForwardResult> shareContact({
+    required String contactUserId,
+    List<String> targetUserIds = const [],
+    List<String> targetConversationIds = const [],
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiPaths.shareContact,
+      data: {
+        'contact_user_id': contactUserId,
+        'target_user_ids': targetUserIds,
+        'target_conversation_ids': targetConversationIds,
+      },
+    );
+    return ForwardResult.fromJson(response.data ?? {});
+  }
+
+  Future<SentMessage> sendContact({
+    required String conversationId,
+    required String contactUserId,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiPaths.sendContact(conversationId),
+      data: {'contact_user_id': contactUserId},
+    );
+    return SentMessage.fromJson(response.data ?? {});
   }
 
   Future<UnreadCountResponse> unreadCount() async {

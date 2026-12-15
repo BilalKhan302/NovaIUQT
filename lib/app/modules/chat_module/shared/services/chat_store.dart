@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import '../chat_debug_log.dart';
 import '../../features/conversations/models/conversation_models.dart';
 import '../../features/messages/group/models/group_models.dart';
+import '../../features/messages/individual/models/chat_feature_models.dart';
 import '../../features/messages/individual/models/message_models.dart';
 import '../models/chat_message_item.dart';
 
@@ -241,6 +242,7 @@ class ChatStore {
     final hidden = item.carriesLocalFlags
         ? item.localHiddenMessageIds
         : previous.localHiddenMessageIds;
+    final pins = item.carriesServerPins ? item.serverPins : previous.serverPins;
     final at = item.lastMessage?.createdAt;
     final hidePreview = cleared != null && (at == null || !at.isAfter(cleared));
     return item.copyWith(
@@ -250,6 +252,8 @@ class ChatStore {
       localPinnedPreview: pinText,
       clearLocalPin: pinId == null,
       localHiddenMessageIds: hidden,
+      serverPins: pins,
+      carriesServerPins: true,
       clearLastMessage: hidePreview,
     );
   }
@@ -259,6 +263,12 @@ class ChatStore {
     if (owner == null) return;
     final cutoff = DateTime.now().toUtc();
     final db = await _ready();
+    final cached = await db.query(
+      'media_cache',
+      columns: ['local_path', 'thumbnail_path'],
+      where: 'owner_id = ? AND conversation_id = ?',
+      whereArgs: [owner, conversationId],
+    );
     await db.transaction((txn) async {
       await txn.delete(
         'messages',
@@ -302,6 +312,10 @@ class ChatStore {
         whereArgs: [owner, conversationId],
       );
     });
+    for (final row in cached) {
+      await _dropFileIfUnused(db, owner, conversationId, row['local_path']);
+      await _dropFileIfUnused(db, owner, conversationId, row['thumbnail_path']);
+    }
     await saveCursor(conversationId, nextCursor: null, hasMore: false);
   }
 
@@ -1018,6 +1032,7 @@ class ChatStore {
           : (incoming.durationSeconds ?? current.durationSeconds),
       sender: incoming.sender ?? current.sender,
       createdAt: incoming.createdAt ?? current.createdAt,
+      cursor: _filled(incoming.cursor) ?? current.cursor,
       replyToId: _filled(incoming.replyToId) ?? current.replyToId,
       replyPreview: incoming.replyDeleted
           ? null
@@ -1051,9 +1066,7 @@ class ChatStore {
     final same = last?.messageId == message.messageId;
     final newer =
         last == null ||
-        incomingAt == null ||
-        lastAt == null ||
-        incomingAt.isAfter(lastAt);
+        (incomingAt != null && (lastAt == null || incomingAt.isAfter(lastAt)));
     if (!same && !newer) return;
     final updated = summary.copyWith(
       lastMessage: LastMessagePreview(
@@ -1142,6 +1155,129 @@ class ChatStore {
           item,
     ];
   }
+
+  Future<void> saveServerPins(
+    String conversationId,
+    List<PinnedMessage> pins,
+  ) async {
+    final current = await conversation(conversationId);
+    if (current == null) return;
+    await saveConversations([
+      current.copyWith(serverPins: pins, carriesServerPins: true),
+    ]);
+  }
+
+  Future<List<HistoryMessage>> searchLocal(
+    String conversationId, {
+    String query = '',
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final rows = await conversationMessages(conversationId);
+    final needle = query.trim().toLowerCase();
+    final hits = <HistoryMessage>[
+      for (final item in rows)
+        if (!item.deleted && _searchHit(item, needle, from, to)) item,
+    ];
+    hits.sort((a, b) {
+      final left = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final right = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return right.compareTo(left);
+    });
+    return hits;
+  }
+
+  Future<String?> localPathFor(String mediaId) async {
+    final owner = _ownerId;
+    if (owner == null || mediaId.isEmpty) return null;
+    final db = await _ready();
+    final rows = await db.query(
+      'media_cache',
+      columns: ['local_path'],
+      where: 'owner_id = ? AND media_id = ?',
+      whereArgs: [owner, mediaId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final path = rows.first['local_path'] as String?;
+    if (path == null || path.isEmpty || !File(path).existsSync()) return null;
+    return path;
+  }
+
+  /// Drops downloaded files for one chat. Message rows and remote ids stay.
+  Future<void> clearCachedFiles(String conversationId) async {
+    final owner = _ownerId;
+    if (owner == null) return;
+    final db = await _ready();
+    final rows = await db.query(
+      'media_cache',
+      where: 'owner_id = ? AND conversation_id = ?',
+      whereArgs: [owner, conversationId],
+    );
+    for (final row in rows) {
+      final status = row['transfer_status'] as String?;
+      final messageId = row['message_id'] as String?;
+      if (status == 'uploading' || (messageId?.startsWith('local-') ?? false)) {
+        continue;
+      }
+      final mediaId = row['media_id'] as String?;
+      await _dropFileIfUnused(db, owner, conversationId, row['local_path']);
+      await _dropFileIfUnused(db, owner, conversationId, row['thumbnail_path']);
+      if (mediaId == null) continue;
+      await db.update(
+        'media_cache',
+        {'local_path': null, 'thumbnail_path': null, 'transfer_status': 'remote'},
+        where: 'owner_id = ? AND media_id = ?',
+        whereArgs: [owner, mediaId],
+      );
+    }
+    final messages = await conversationMessages(conversationId);
+    final wiped = <HistoryMessage>[
+      for (final item in messages)
+        if (item.localPath != null && !item.messageId.startsWith('local-'))
+          _copyMessage(item, clearLocalPath: true),
+    ];
+    if (wiped.isNotEmpty) await saveMessages(wiped);
+  }
+
+  Future<void> _dropFileIfUnused(
+    Database db,
+    String owner,
+    String conversationId,
+    Object? pathValue,
+  ) async {
+    final path = pathValue is String ? pathValue : null;
+    if (path == null || path.isEmpty) return;
+    final others = await db.query(
+      'media_cache',
+      columns: ['media_id'],
+      where:
+          'owner_id = ? AND local_path = ? AND conversation_id IS NOT NULL AND conversation_id != ?',
+      whereArgs: [owner, path, conversationId],
+      limit: 1,
+    );
+    if (others.isNotEmpty) return;
+    final file = File(path);
+    if (file.existsSync()) {
+      try {
+        await file.delete();
+      } catch (_) {}
+    }
+  }
+}
+
+bool _searchHit(
+  HistoryMessage item,
+  String needle,
+  DateTime? from,
+  DateTime? to,
+) {
+  final at = item.createdAt;
+  if (from != null && (at == null || at.isBefore(from))) return false;
+  if (to != null && (at == null || !at.isBefore(to))) return false;
+  if (needle.isEmpty) return from != null || to != null;
+  if (item.messageType != 'text') return false;
+  return (item.content ?? '').toLowerCase().contains(needle);
 }
 
 List<HistoryMessage> _decodeMessages(List<Map<String, Object?>> rows) {
@@ -1174,6 +1310,7 @@ HistoryMessage _copyMessage(
   int? durationSeconds,
   MessageSender? sender,
   DateTime? createdAt,
+  String? cursor,
   String? replyToId,
   String? replyPreview,
   String? replyType,
@@ -1183,6 +1320,7 @@ HistoryMessage _copyMessage(
   bool? deleted,
   bool clearBody = false,
   bool clearReply = false,
+  bool clearLocalPath = false,
 }) {
   return HistoryMessage(
     messageId: message.messageId,
@@ -1194,11 +1332,11 @@ HistoryMessage _copyMessage(
     content: clearBody ? content : (content ?? message.content),
     status: status ?? message.status,
     createdAt: createdAt ?? message.createdAt,
-    cursor: message.cursor,
+    cursor: cursor ?? message.cursor,
     mediaId: clearBody ? null : (mediaId ?? message.mediaId),
     url: clearBody ? null : (url ?? message.url),
     durationSeconds: clearBody ? null : (durationSeconds ?? message.durationSeconds),
-    localPath: clearBody ? null : (localPath ?? message.localPath),
+    localPath: clearBody || clearLocalPath ? null : (localPath ?? message.localPath),
     replyToId: replyToId ?? message.replyToId,
     replyPreview: clearReply ? null : (replyPreview ?? message.replyPreview),
     replyType: replyType ?? message.replyType,
@@ -1206,6 +1344,9 @@ HistoryMessage _copyMessage(
     edited: edited ?? message.edited,
     editedAt: editedAt ?? message.editedAt,
     deleted: deleted ?? message.deleted,
+    forwarded: message.forwarded,
+    forwardedManyTimes: message.forwardedManyTimes,
+    sharedContact: clearBody ? null : message.sharedContact,
   );
 }
 

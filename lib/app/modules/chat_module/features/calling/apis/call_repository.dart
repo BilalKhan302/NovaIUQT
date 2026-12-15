@@ -43,12 +43,16 @@ class CallRepository {
     );
   }
 
-  Future<CallActionResponse> active() => guardApi(_api.active);
+  Future<CallActionResponse> active() =>
+      shareInFlight('calls-active', () => guardApi(_api.active));
 
   Future<CallRecord> get(String callId) => guardApi(() => _api.get(callId));
 
   Future<CallHistoryPage> history({String? filter, int limit = 20, int offset = 0}) {
-    return guardApi(() => _api.history(filter: filter, limit: limit, offset: offset));
+    return shareInFlight(
+      'calls-history:$filter:$limit:$offset',
+      () => guardApi(() => _api.history(filter: filter, limit: limit, offset: offset)),
+    );
   }
 
   Future<CallActionResponse> accept(String callId) => guardApi(() => _api.accept(callId));

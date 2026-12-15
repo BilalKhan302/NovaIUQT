@@ -10,6 +10,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:iuqt/app/core/localization/generated/app_localizations.dart';
 import 'package:iuqt/app/core/errors/app_failure.dart';
 import 'package:iuqt/app/core/errors/failure_message.dart';
 import 'package:iuqt/app/core/extensions/context_extensions.dart';
@@ -18,6 +19,7 @@ import 'package:iuqt/app/core/theme/tone.dart';
 import 'package:iuqt/app/core/utils/formatters.dart';
 import 'package:iuqt/app/core/utils/validators.dart';
 import 'package:iuqt/app/core/widgets/app_widgets.dart';
+import 'package:iuqt/app/core/widgets/themed_dialog.dart';
 import 'package:iuqt/app/modules/chat_module/features/auth/session/viewmodels/session_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/models/conversation_models.dart';
 import 'package:iuqt/app/modules/chat_module/shared/models/chat_message_item.dart';
@@ -29,6 +31,7 @@ import 'package:iuqt/app/modules/chat_module/features/calling/viewmodels/call_co
 import 'package:iuqt/app/modules/chat_module/features/calling/views/group_call_picker.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/group/apis/group_repository.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/group/viewmodels/group_controller.dart';
+import 'destination_picker.dart';
 import 'chat_info_screen.dart';
 import '../../widgets/chat_composer.dart';
 import '../../widgets/chat_message_bubble.dart';
@@ -68,6 +71,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   ChatMessageItem? _editing;
   ChatMessageItem? _menuMessage;
   Offset? _menuAt;
+  final _selected = <String>{};
+  final _fading = <String>{};
+  final _highlightKey = GlobalKey();
+  String? _focused;
 
   @override
   void initState() {
@@ -116,6 +123,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (!_scroll.hasClients) return;
     final near = _isNearLatest();
     if (near != _nearLatest) setState(() => _nearLatest = near);
+    if (near) {
+      ref.read(threadProvider(widget.conversationId).notifier).loadNewer();
+    }
     if (_nearOlder()) {
       ref.read(threadProvider(widget.conversationId).notifier).loadMore();
     }
@@ -204,6 +214,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _pick(String type) async {
+    if (type == 'contact') {
+      final picked = await showDestinationPicker(
+        context,
+        title: context.l10n.chatShareContact,
+        includeSelf: true,
+      );
+      if (picked == null || picked.isEmpty || !mounted) return;
+      final contact = picked.first;
+      final failure = await ref
+          .read(threadProvider(widget.conversationId).notifier)
+          .sendContactCard(contact.id);
+      if (failure != null && mounted) {
+        context.showMessage(failureMessage(context.l10n, failure));
+      }
+      return;
+    }
     try {
       String? path;
       String? name;
@@ -319,6 +345,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           }
         }
       }
+      final highlight = next.asData?.value.highlightId;
+      if (highlight != null && highlight != _focused) {
+        _focused = highlight;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final target = _highlightKey.currentContext;
+          if (target == null) return;
+          Scrollable.ensureVisible(
+            target,
+            alignment: 0.5,
+            duration: const Duration(milliseconds: 280),
+          );
+        });
+      }
       final before = previous?.asData?.value.messages;
       if (before == null || before.isEmpty || messages == null || messages.isEmpty) {
         return;
@@ -340,20 +379,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final data = thread.asData?.value;
     final subtitle = _subtitle(data, summary);
-    final canCall =
-        widget.isGroup || (widget.peerId != null && widget.peerId!.isNotEmpty);
+    final canCall = (data?.canMessage ?? true) &&
+        (widget.isGroup || (widget.peerId != null && widget.peerId!.isNotEmpty));
     final liveTitle = summary == null
         ? widget.title
         : (summary.isGroup ? summary.name : summary.participant?.label);
+    final selecting = _selected.isNotEmpty;
+    final pins = data?.pins ?? const [];
     return PopScope(
-      canPop: _menuMessage == null,
+      canPop: _menuMessage == null && !selecting,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _menuMessage != null) {
-          setState(() {
-            _menuMessage = null;
-            _menuAt = null;
-          });
-        }
+        if (didPop) return;
+        setState(() {
+          _menuMessage = null;
+          _menuAt = null;
+          _selected.clear();
+        });
       },
       child: Scaffold(
       backgroundColor: dark ? AppColors.darkBackground : const Color(0xFFF4F6FB),
@@ -361,16 +402,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         children: [
           Column(
         children: [
-          _ThreadHeader(
-            title: liveTitle ?? widget.title ?? l10n.navChats,
-            subtitle: subtitle,
-            imageUrl: liveImage,
-            localPath: localPhoto,
-            onBack: () => context.pop(),
-            onVoice: canCall ? () => _startCall('voice') : null,
-            onVideo: canCall ? () => _startCall('video') : null,
-            onMore: _openInfo,
-          ),
+          selecting
+              ? _SelectionBar(
+                  count: _selected.length,
+                  onClose: () => setState(_selected.clear),
+                  onDelete: _deleteSelected,
+                  onForward: _forwardSelected,
+                  onPin: _selected.length == 1 ? _pinSelected : null,
+                  onCopy: _selected.length == 1 ? _copySelected : null,
+                  onEdit: _oneSelectedEditable(me) ? _editSelected : null,
+                )
+              : _ThreadHeader(
+                  title: liveTitle ?? widget.title ?? l10n.navChats,
+                  subtitle: subtitle,
+                  imageUrl: liveImage,
+                  localPath: localPhoto,
+                  onBack: () => context.pop(),
+                  onVoice: canCall ? () => _startCall('voice') : null,
+                  onVideo: canCall ? () => _startCall('video') : null,
+                  onMore: _openInfo,
+                ),
           Expanded(
             child: thread.when(
               loading: () => const LoadingBlock(),
@@ -400,17 +451,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         color: Theme.of(context).colorScheme.errorContainer,
                         child: Padding(
                           padding: EdgeInsets.all(12.w),
-                          child: Text(l10n.chatCannotMessage),
+                          child: Text(_closedChatCopy(l10n, state.peerRelation)),
                         ),
                       ),
-                    if (summary?.localPinnedMessageId != null)
+                    if (pins.isNotEmpty)
                       _PinnedBar(
-                        text: summary?.localPinnedPreview ?? '',
+                        text: pins.first.preview(l10n.chatMessageDeleted),
                         onUnpin: () {
                           ref
                               .read(threadProvider(widget.conversationId).notifier)
-                              .pinMessage(null);
+                              .unpin(pins.first.messageId);
                         },
+                        onOpen: () => _jumpTo(pins.first.messageId),
                       ),
                     Expanded(
                       child: GestureDetector(
@@ -442,20 +494,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 final older = spot > 0
                                     ? state.messages[spot - 1]
                                     : null;
-                                final newer = spot + 1 < state.messages.length
-                                    ? state.messages[spot + 1]
-                                    : null;
                                 final showDate = _differentDay(
                                   older?.createdAt,
                                   message.createdAt,
                                 );
-                                final showName = widget.isGroup &&
-                                    (older == null ||
-                                        older.senderId != message.senderId);
-                                final showAvatar = widget.isGroup &&
-                                    (newer == null ||
-                                        newer.senderId != message.senderId);
                                 final mineMessage = message.senderId == me;
+                                final showName = widget.isGroup && !mineMessage;
                                 return Column(
                                   children: [
                                     if (showDate && message.createdAt != null)
@@ -476,18 +520,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                         align: Alignment.centerRight,
                                       ),
                                       child: GestureDetector(
+                                        onTap: _selected.isEmpty
+                                            ? null
+                                            : () => _toggle(message.id),
                                         onLongPressStart: (details) {
-                                          setState(() {
-                                            _menuMessage = message;
-                                            _menuAt = details.globalPosition;
-                                          });
+                                          if (_selected.isNotEmpty) {
+                                            _toggle(message.id);
+                                            return;
+                                          }
+                                          setState(() => _selected.add(message.id));
                                         },
-                                        child: ChatMessageBubble(
-                                      key: ValueKey(message.id),
+                                        child: AnimatedOpacity(
+                                          duration: const Duration(milliseconds: 180),
+                                          opacity: _fading.contains(message.id) ? 0 : 1,
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 180),
+                                            color: _selected.contains(message.id)
+                                                ? AppColors.gradientViolet.withValues(alpha: 0.12)
+                                                : Colors.transparent,
+                                            child: ChatMessageBubble(
+                                      key: message.id == data?.highlightId
+                                          ? _highlightKey
+                                          : ValueKey(message.id),
                                       message: message,
                                       mine: mineMessage,
                                       showSender: showName,
-                                      showAvatar: showAvatar,
+                                      showAvatar: showName,
                                       onRetry: message.status == 'failed' &&
                                               mineMessage
                                           ? () {
@@ -513,6 +571,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                   });
                                             }
                                           : null,
+                                        ),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -628,11 +688,173 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
+  void _toggle(String id) {
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+    });
+  }
+
+  Future<void> _jumpTo(String messageId) async {
+    final failure = await ref
+        .read(threadProvider(widget.conversationId).notifier)
+        .openAround(messageId);
+    if (failure != null && mounted) {
+      context.showMessage(failureMessage(context.l10n, failure));
+    }
+  }
+
+  void _copySelected() {
+    final messages = _selectedMessages();
+    if (messages.length != 1 || messages.first.content.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: messages.first.content));
+    setState(_selected.clear);
+  }
+
+  bool _oneSelectedEditable(String? me) {
+    final messages = _selectedMessages();
+    return messages.length == 1 && canEditMessage(messages.first, me);
+  }
+
+  void _editSelected() {
+    final messages = _selectedMessages();
+    if (messages.length != 1) return;
+    final me = ref.read(sessionProvider).value?.profile?.id;
+    if (!canEditMessage(messages.first, me)) return;
+    setState(() {
+      _editing = messages.first;
+      _reply = null;
+      _input.text = messages.first.content;
+      _input.selection = TextSelection.collapsed(offset: _input.text.length);
+      _selected.clear();
+    });
+  }
+
+  Future<void> _pinSelected() async {
+    final id = _selected.length == 1 ? _selected.first : null;
+    if (id == null) return;
+    final duration = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: tonePage(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22.r)),
+      ),
+      builder: (context) {
+        final l10n = context.l10n;
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(l10n.chatPin24h),
+                onTap: () => Navigator.pop(context, '24h'),
+              ),
+              ListTile(
+                title: Text(l10n.chatPin7d),
+                onTap: () => Navigator.pop(context, '7d'),
+              ),
+              ListTile(
+                title: Text(l10n.chatPin30d),
+                onTap: () => Navigator.pop(context, '30d'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (duration == null || !mounted) return;
+    final failure = await ref
+        .read(threadProvider(widget.conversationId).notifier)
+        .pinFor(id, duration);
+    if (!mounted) return;
+    if (failure != null) {
+      context.showMessage(failureMessage(context.l10n, failure));
+      return;
+    }
+    setState(_selected.clear);
+  }
+
+  Future<void> _forwardSelected() async {
+    final messages = _selectedMessages();
+    final ids = [
+      for (final item in messages)
+        if (!item.deleted && !item.isLocal) item.id,
+    ];
+    if (ids.isEmpty || ids.length > 20) {
+      context.showMessage(context.l10n.chatForwardLimit);
+      return;
+    }
+    final picked = await showDestinationPicker(
+      context,
+      title: context.l10n.chatForward,
+      excludeConversationId: widget.conversationId,
+    );
+    if (picked == null || picked.isEmpty || !mounted) return;
+    final failure = await ref.read(threadProvider(widget.conversationId).notifier).forwardTo(
+      messageIds: ids,
+      userIds: [for (final item in picked) if (!item.conversation) item.id],
+      conversationIds: [for (final item in picked) if (item.conversation) item.id],
+    );
+    if (!mounted) return;
+    if (failure != null) {
+      context.showMessage(failureMessage(context.l10n, failure));
+      return;
+    }
+    setState(_selected.clear);
+    context.showMessage(context.l10n.chatForwarded, success: true);
+  }
+
+  Future<void> _deleteSelected() async {
+    final l10n = context.l10n;
+    final me = ref.read(sessionProvider).value?.profile?.id;
+    final messages = _selectedMessages();
+    final everyoneCount = messages.where((item) => canDeleteForEveryone(item, me)).length;
+    final scope = await showThemedActions(
+      context,
+      title: l10n.chatDeleteMessageTitle,
+      body: everyoneCount == 0
+          ? l10n.chatDeleteForMeBody
+          : l10n.chatDeleteMixed(everyoneCount, messages.length),
+      actions: [
+        ThemedAction(id: 'me', label: l10n.chatDeleteForMe),
+        if (everyoneCount > 0)
+          ThemedAction(id: 'everyone', label: l10n.chatDeleteForEveryone, danger: true),
+        ThemedAction(id: 'cancel', label: l10n.commonCancel),
+      ],
+    );
+    if (scope == null || scope == 'cancel' || !mounted) return;
+    final fading = messages.map((item) => item.id).toSet();
+    if (scope == 'me') setState(() => _fading.addAll(fading));
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    final failure = await ref.read(threadProvider(widget.conversationId).notifier).deleteMany(
+      messages,
+      forEveryone: scope == 'everyone',
+    );
+    if (!mounted) return;
+    setState(() {
+      _fading.removeAll(fading);
+      if (failure == null) _selected.clear();
+    });
+    if (failure != null) context.showMessage(failureMessage(context.l10n, failure));
+  }
+
+  List<ChatMessageItem> _selectedMessages() {
+    final messages = ref.read(threadProvider(widget.conversationId)).value?.messages ?? const [];
+    return [for (final item in messages) if (_selected.contains(item.id)) item];
+  }
+
   void _closeMenu() {
     setState(() {
       _menuMessage = null;
       _menuAt = null;
     });
+  }
+
+  String _closedChatCopy(AppLocalizations l10n, String relation) {
+    return switch (relation) {
+      'blocked' => l10n.chatBlockedMine,
+      'blocked_by' => l10n.chatBlockedTheirs,
+      _ => l10n.chatCannotMessage,
+    };
   }
 
   String _quote(ChatMessageItem message) {
@@ -674,14 +896,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 .firstOrNull
                 ?.localPinnedMessageId ==
             message.id;
-        await thread.pinMessage(
-          pinned ? null : message,
-          preview: pinned ? null : _quote(message),
-        );
+        if (pinned) {
+          await thread.unpin(message.id);
+        } else {
+          setState(() => _selected.add(message.id));
+          await _pinSelected();
+        }
       case 'delete':
         final mine = ref.read(sessionProvider).value?.profile?.id;
-        final everyone =
-            message.senderId == mine && !message.deleted && !message.isLocal;
+        final everyone = canDeleteForEveryone(message, mine);
         final scope = await showDialog<String>(
           context: context,
           builder: (context) => AlertDialog(
@@ -963,11 +1186,84 @@ class _ReplySwipe extends StatelessWidget {
   }
 }
 
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    required this.count,
+    required this.onClose,
+    required this.onDelete,
+    required this.onForward,
+    this.onPin,
+    this.onCopy,
+    this.onEdit,
+  });
+
+  final int count;
+  final VoidCallback onClose;
+  final VoidCallback onDelete;
+  final VoidCallback onForward;
+  final VoidCallback? onPin;
+  final VoidCallback? onCopy;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.viewPaddingOf(context).top;
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppColors.brandGradient),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(8.w, top + 6.h, 8.w, 10.h),
+        child: Row(
+          children: [
+            IconButton(
+              onPressed: onClose,
+              icon: const Icon(Icons.close, color: Colors.white),
+            ),
+            Expanded(
+              child: Text(
+                context.l10n.chatSelectedCount(count),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18.sp,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (onCopy != null)
+              IconButton(
+                onPressed: onCopy,
+                icon: const Icon(Icons.copy, color: Colors.white),
+              ),
+            if (onEdit != null)
+              IconButton(
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_outlined, color: Colors.white),
+              ),
+            if (onPin != null)
+              IconButton(
+                onPressed: onPin,
+                icon: const Icon(Icons.push_pin_outlined, color: Colors.white),
+              ),
+            IconButton(
+              onPressed: onForward,
+              icon: const Icon(Icons.forward, color: Colors.white),
+            ),
+            IconButton(
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_outline, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PinnedBar extends StatelessWidget {
-  const _PinnedBar({required this.text, required this.onUnpin});
+  const _PinnedBar({required this.text, required this.onUnpin, this.onOpen});
 
   final String text;
   final VoidCallback onUnpin;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -981,7 +1277,9 @@ class _PinnedBar extends StatelessWidget {
             Icon(Icons.push_pin, color: AppColors.gradientViolet, size: 16.r),
             SizedBox(width: 8.w),
             Expanded(
-              child: Text(
+              child: GestureDetector(
+                onTap: onOpen,
+                child: Text(
                 text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -990,6 +1288,7 @@ class _PinnedBar extends StatelessWidget {
                   fontSize: 13.sp,
                   fontWeight: FontWeight.w600,
                 ),
+              ),
               ),
             ),
             IconButton(

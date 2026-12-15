@@ -1,6 +1,7 @@
 import 'package:iuqt/app/core/utils/json_parse.dart';
 
 import '../../features/messages/group/models/group_models.dart';
+import '../../features/messages/individual/models/chat_feature_models.dart';
 import '../../features/messages/individual/models/message_models.dart';
 
 sealed class ServerWsEvent {
@@ -45,6 +46,12 @@ sealed class ServerWsEvent {
       case 'group.member_removed':
       case 'group.member_left':
         return GroupChangedEvent(type, _groupFrom(data));
+      case 'session.replaced':
+        return SessionReplacedEvent.fromJson(data);
+      case 'message.pinned':
+        return MessagePinnedEvent.fromJson(data);
+      case 'message.unpinned':
+        return MessageUnpinnedEvent.fromJson(data);
       case 'error':
         return WsErrorEvent.fromJson(jsonMap(json['error']) ?? data);
       default:
@@ -299,6 +306,40 @@ class FriendLiveEvent extends ServerWsEvent {
 
   final String type;
   final Map<String, dynamic> data;
+}
+
+class SessionReplacedEvent extends ServerWsEvent {
+  const SessionReplacedEvent({required this.sessionId, this.reason});
+
+  final String sessionId;
+  final String? reason;
+
+  factory SessionReplacedEvent.fromJson(Map<String, dynamic> json) {
+    return SessionReplacedEvent(
+      sessionId: jsonString(json['session_id']) ?? '',
+      reason: jsonString(json['reason']),
+    );
+  }
+}
+
+class MessagePinnedEvent extends ServerWsEvent {
+  const MessagePinnedEvent(this.change);
+
+  final PinChange change;
+
+  factory MessagePinnedEvent.fromJson(Map<String, dynamic> json) {
+    return MessagePinnedEvent(PinChange.fromJson(json));
+  }
+}
+
+class MessageUnpinnedEvent extends ServerWsEvent {
+  const MessageUnpinnedEvent(this.change);
+
+  final PinChange change;
+
+  factory MessageUnpinnedEvent.fromJson(Map<String, dynamic> json) {
+    return MessageUnpinnedEvent(PinChange.fromJson(json));
+  }
 }
 
 class UnknownWsEvent extends ServerWsEvent {

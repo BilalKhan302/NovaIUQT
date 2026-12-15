@@ -31,13 +31,36 @@ final sessionProvider = AsyncNotifierProvider<SessionController, SessionState>(
   SessionController.new,
 );
 
+enum SessionNotice { none, replaced }
+
+class SessionNoticeController extends Notifier<SessionNotice> {
+  @override
+  SessionNotice build() => SessionNotice.none;
+
+  void markReplaced() => state = SessionNotice.replaced;
+
+  void clear() => state = SessionNotice.none;
+}
+
+final sessionNoticeProvider =
+    NotifierProvider<SessionNoticeController, SessionNotice>(
+      SessionNoticeController.new,
+    );
+
 class SessionController extends AsyncNotifier<SessionState> {
+  var _ending = false;
+
   @override
   Future<SessionState> build() async {
-    final subscription = ref.read(sessionEventsProvider).onExpired.listen((_) {
+    final events = ref.read(sessionEventsProvider);
+    final expired = events.onExpired.listen((_) {
       unawaited(_clearLocalSession());
     });
-    ref.onDispose(subscription.cancel);
+    final replaced = events.onReplaced.listen((_) {
+      unawaited(_replacedElsewhere());
+    });
+    ref.onDispose(expired.cancel);
+    ref.onDispose(replaced.cancel);
 
     final token = await ref.read(secureStorageProvider).readAccessToken();
     if (!ref.mounted) {
@@ -138,6 +161,7 @@ class SessionController extends AsyncNotifier<SessionState> {
           refreshToken: response.refreshToken,
           accessTokenExpiresAt: response.accessTokenExpiresAt,
           refreshTokenExpiresAt: response.refreshTokenExpiresAt,
+          sessionId: response.sessionId,
         );
     await _remember(response.user);
     if (!ref.mounted) return;
@@ -167,7 +191,16 @@ class SessionController extends AsyncNotifier<SessionState> {
     await _clearLocalSession();
   }
 
+  Future<void> _replacedElsewhere() async {
+    if (_ending) return;
+    _ending = true;
+    ref.read(sessionNoticeProvider.notifier).markReplaced();
+    await _clearLocalSession();
+    _ending = false;
+  }
+
   Future<void> _clearLocalSession() async {
+    if (_ending && state.value?.status == SessionStatus.signedOut) return;
     AccessTokenCache.value = null;
     await ref.read(secureStorageProvider).clearSession();
     await ref.read(preferencesServiceProvider).clearCachedProfile();

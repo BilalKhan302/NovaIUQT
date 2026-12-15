@@ -28,6 +28,19 @@ class ProfileApi {
     return UserProfile.fromJson(response.data ?? {});
   }
 
+  Future<UserProfile> updateAvatar(String path, String filename) async {
+    final name = filename.trim().isEmpty ? 'avatar.jpg' : filename.trim();
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(path, filename: name),
+    });
+    final response = await _dio.patch<Map<String, dynamic>>(
+      ApiPaths.profileMe,
+      data: form,
+      options: Options(contentType: null),
+    );
+    return UserProfile.fromJson(response.data ?? {});
+  }
+
   Future<UsernameCheckResponse> checkUsername(String username) async {
     final response = await _dio.get<Map<String, dynamic>>(
       ApiPaths.usernameCheck,

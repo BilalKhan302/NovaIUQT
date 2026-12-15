@@ -73,6 +73,29 @@ class FriendApi {
     return MessageResponse.fromJson(response.data ?? {});
   }
 
+  Future<Map<String, dynamic>> setNickname(String userId, String nickname) async {
+    final response = await _dio.put<Map<String, dynamic>>(
+      ApiPaths.friendNickname(userId),
+      data: {'nickname': nickname},
+    );
+    return response.data ?? {};
+  }
+
+  Future<void> clearNickname(String userId) async {
+    await _dio.delete<void>(ApiPaths.friendNickname(userId));
+  }
+
+  Future<void> block(String userId) async {
+    await _dio.post<Map<String, dynamic>>(
+      ApiPaths.friendBlock,
+      data: {'user_id': userId},
+    );
+  }
+
+  Future<void> unblock(String userId) async {
+    await _dio.delete<Map<String, dynamic>>(ApiPaths.friendUnblock(userId));
+  }
+
   Future<FriendshipStatus> status(String userId) async {
     final response = await _dio.get<Map<String, dynamic>>(
       ApiPaths.friendStatus(userId),

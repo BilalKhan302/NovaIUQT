@@ -47,10 +47,12 @@ class PersonalInformationScreen extends ConsumerWidget {
               _InfoLine(
                 icon: Icons.person,
                 label: l10n.personalAvatar,
-                trailing: _AvatarThumb(
-                  image: profile?.profileImage,
-                  local: localPhoto,
-                ),
+                leading: _hasAvatar(profile?.profileImage, localPhoto)
+                    ? _AvatarThumb(
+                        image: profile?.profileImage,
+                        local: localPhoto,
+                      )
+                    : null,
                 onTap: () => pickProfilePhoto(context, ref),
               ),
               _InfoLine(
@@ -277,6 +279,11 @@ class _GenderPick {
   final String? value;
 }
 
+bool _hasAvatar(String? image, String? local) {
+  if (local != null && local.isNotEmpty) return true;
+  return image != null && image.isNotEmpty;
+}
+
 class _AvatarThumb extends StatelessWidget {
   const _AvatarThumb({this.image, this.local});
 
@@ -286,18 +293,16 @@ class _AvatarThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final file = local != null && local!.isNotEmpty;
-    final remote = !file && image != null && image!.isNotEmpty;
-    return Padding(
-      padding: EdgeInsets.only(right: 4.w),
-      child: CircleAvatar(
-        radius: 16.r,
-        backgroundColor: const Color(0xFFE8E0FF),
-        backgroundImage: file
-            ? FileImage(File(local!))
-            : (remote ? cachedUserImage(image!) : null),
-        child: file || remote
-            ? null
-            : Icon(Icons.person, size: 16.r, color: const Color(0xFF7C3AED)),
+    final photo = file
+        ? FileImage(File(local!))
+        : cachedUserImage(image!);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10.r),
+      child: Image(
+        image: photo,
+        width: 36.r,
+        height: 36.r,
+        fit: BoxFit.cover,
       ),
     );
   }
@@ -308,6 +313,7 @@ class _InfoLine extends StatelessWidget {
     required this.icon,
     required this.label,
     this.value,
+    this.leading,
     this.trailing,
     this.onTap,
     this.chevron = true,
@@ -317,6 +323,7 @@ class _InfoLine extends StatelessWidget {
   final IconData icon;
   final String label;
   final String? value;
+  final Widget? leading;
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool chevron;
@@ -332,16 +339,21 @@ class _InfoLine extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
             child: Row(
               children: [
-                Container(
-                  width: 36.r,
-                  height: 36.r,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF2F3F8),
-                    borderRadius: BorderRadius.circular(10.r),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(icon, color: const Color(0xFF5B67F1), size: 18.r),
-                ),
+                leading ??
+                    Container(
+                      width: 36.r,
+                      height: 36.r,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF2F3F8),
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        icon,
+                        color: const Color(0xFF5B67F1),
+                        size: 18.r,
+                      ),
+                    ),
                 SizedBox(width: 12.w),
                 Text(
                   label,

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/network/network.dart';
+import '../../../../../core/utils/json_parse.dart';
 import '../../../../chat_module/features/auth/session/models/auth_models.dart';
 import '../models/friend_models.dart';
 import '../models/public_user.dart';
@@ -38,7 +39,10 @@ class FriendRepository {
       guardApi(() => _api.cancel(requestId));
 
   Future<FriendListResponse> list({int limit = 20, int offset = 0}) {
-    return guardApi(() => _api.list(limit: limit, offset: offset));
+    return shareInFlight(
+      'friends:$limit:$offset',
+      () => guardApi(() => _api.list(limit: limit, offset: offset)),
+    );
   }
 
   Future<MessageResponse> remove(String userId) =>
@@ -46,6 +50,20 @@ class FriendRepository {
 
   Future<FriendshipStatus> status(String userId) =>
       guardApi(() => _api.status(userId));
+
+  Future<void> block(String userId) => guardApi(() => _api.block(userId));
+
+  Future<void> unblock(String userId) => guardApi(() => _api.unblock(userId));
+
+  Future<String?> setNickname(String userId, String nickname) {
+    return guardApi(() async {
+      final json = await _api.setNickname(userId, nickname);
+      return jsonString(json['nickname']);
+    });
+  }
+
+  Future<void> clearNickname(String userId) =>
+      guardApi(() => _api.clearNickname(userId));
 }
 
 class UserRepository {

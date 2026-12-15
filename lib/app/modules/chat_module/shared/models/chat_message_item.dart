@@ -26,6 +26,9 @@ class ChatMessageItem {
     this.edited = false,
     this.editedAt,
     this.deleted = false,
+    this.forwarded = false,
+    this.forwardedManyTimes = false,
+    this.sharedContact,
   });
 
   final String id;
@@ -50,6 +53,9 @@ class ChatMessageItem {
   final bool edited;
   final DateTime? editedAt;
   final bool deleted;
+  final bool forwarded;
+  final bool forwardedManyTimes;
+  final SharedContact? sharedContact;
 
   bool get isLocal => id.startsWith('local-');
 
@@ -76,6 +82,9 @@ class ChatMessageItem {
       edited: message.edited,
       editedAt: message.editedAt,
       deleted: message.deleted,
+      forwarded: message.forwarded,
+      forwardedManyTimes: message.forwardedManyTimes,
+      sharedContact: message.sharedContact,
     );
   }
 
@@ -101,6 +110,9 @@ class ChatMessageItem {
       edited: message.edited,
       editedAt: message.editedAt,
       deleted: message.deleted,
+      forwarded: message.forwarded,
+      forwardedManyTimes: message.forwardedManyTimes,
+      sharedContact: message.sharedContact,
     );
   }
 
@@ -130,6 +142,9 @@ class ChatMessageItem {
       edited: jsonBool(json['edited']) ?? false,
       editedAt: jsonDate(json['edited_at']),
       deleted: jsonBool(json['deleted']) ?? false,
+      forwarded: jsonBool(json['forwarded']) ?? false,
+      forwardedManyTimes: jsonBool(json['forwarded_many_times']) ?? false,
+      sharedContact: readSharedContact(json),
     );
   }
 
@@ -157,6 +172,9 @@ class ChatMessageItem {
     'edited': edited,
     'edited_at': editedAt?.toUtc().toIso8601String(),
     'deleted': deleted,
+    'forwarded': forwarded,
+    'forwarded_many_times': forwardedManyTimes,
+    'shared_contact': sharedContact?.toJson(),
   };
 
   HistoryMessage toHistory() {
@@ -182,6 +200,9 @@ class ChatMessageItem {
       edited: edited,
       editedAt: editedAt,
       deleted: deleted,
+      forwarded: forwarded,
+      forwardedManyTimes: forwardedManyTimes,
+      sharedContact: sharedContact,
     );
   }
 
@@ -226,6 +247,9 @@ class ChatMessageItem {
       edited: edited ?? this.edited,
       editedAt: editedAt ?? this.editedAt,
       deleted: deleted ?? this.deleted,
+      forwarded: forwarded,
+      forwardedManyTimes: forwardedManyTimes,
+      sharedContact: clearMedia ? null : sharedContact,
     );
   }
 }

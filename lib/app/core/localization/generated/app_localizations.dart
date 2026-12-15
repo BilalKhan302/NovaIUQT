@@ -921,6 +921,18 @@ abstract class AppLocalizations {
   /// **'You can read this history, but you are no longer friends, so new messages are turned off.'**
   String get chatCannotMessage;
 
+  /// No description provided for @chatBlockedMine.
+  ///
+  /// In en, this message translates to:
+  /// **'You blocked this user. Unblock them before you can send messages.'**
+  String get chatBlockedMine;
+
+  /// No description provided for @chatBlockedTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'This user blocked you, so you can\'t send messages.'**
+  String get chatBlockedTheirs;
+
   /// No description provided for @chatTypeMessage.
   ///
   /// In en, this message translates to:
@@ -1410,7 +1422,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatSelectedCount.
   ///
   /// In en, this message translates to:
-  /// **'Selected: {count}'**
+  /// **'{count} selected'**
   String chatSelectedCount(int count);
 
   /// No description provided for @chatAddMembersCount.
@@ -2960,6 +2972,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search'**
   String get settingsSearch;
+
+  /// No description provided for @sessionReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'This account was signed in on another device. Sign in again to continue.'**
+  String get sessionReplaced;
+
+  /// No description provided for @chatClearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cache'**
+  String get chatClearCache;
+
+  /// No description provided for @chatClearCacheBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes downloaded photos, videos, and voice notes from this phone. Messages stay, and files can be downloaded again.'**
+  String get chatClearCacheBody;
+
+  /// No description provided for @chatClearCacheDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded files were cleared.'**
+  String get chatClearCacheDone;
+
+  /// No description provided for @chatForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get chatForward;
+
+  /// No description provided for @chatForwarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarded'**
+  String get chatForwarded;
+
+  /// No description provided for @chatForwardedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarded many times'**
+  String get chatForwardedMany;
+
+  /// No description provided for @chatForwardLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose up to 20 messages that are still available.'**
+  String get chatForwardLimit;
+
+  /// No description provided for @chatPin24h.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin for 24 hours'**
+  String get chatPin24h;
+
+  /// No description provided for @chatPin7d.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin for 7 days'**
+  String get chatPin7d;
+
+  /// No description provided for @chatPin30d.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin for 30 days'**
+  String get chatPin30d;
+
+  /// No description provided for @chatShareContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Share contact'**
+  String get chatShareContact;
+
+  /// No description provided for @chatContactCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get chatContactCard;
+
+  /// No description provided for @chatAddFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'Add friend'**
+  String get chatAddFriend;
+
+  /// No description provided for @chatMessageContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get chatMessageContact;
+
+  /// No description provided for @chatMyContact.
+  ///
+  /// In en, this message translates to:
+  /// **'My contact'**
+  String get chatMyContact;
+
+  /// No description provided for @chatNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Alias'**
+  String get chatNickname;
+
+  /// No description provided for @chatNicknameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see this name'**
+  String get chatNicknameHint;
+
+  /// No description provided for @chatNicknameSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Alias saved'**
+  String get chatNicknameSaved;
+
+  /// No description provided for @chatNicknameCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Alias cleared'**
+  String get chatNicknameCleared;
+
+  /// No description provided for @chatSearchDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by date'**
+  String get chatSearchDate;
+
+  /// No description provided for @chatSearchRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Date range'**
+  String get chatSearchRange;
+
+  /// No description provided for @chatSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching messages'**
+  String get chatSearchEmpty;
+
+  /// No description provided for @chatGalleryLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get chatGalleryLinks;
+
+  /// No description provided for @chatPreviewContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get chatPreviewContact;
+
+  /// No description provided for @chatPreviewContactNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact: {name}'**
+  String chatPreviewContactNamed(String name);
+
+  /// No description provided for @chatDeleteMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'{eligible} of {total} can be deleted for everyone'**
+  String chatDeleteMixed(int eligible, int total);
 }
 
 class _AppLocalizationsDelegate

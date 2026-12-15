@@ -11,6 +11,7 @@ import '../../../../../../core/theme/app_colors.dart';
 import '../../../../../../core/utils/validators.dart';
 import '../models/auth_countries.dart';
 import '../viewmodels/auth_form_controller.dart';
+import '../viewmodels/session_controller.dart';
 import '../viewmodels/country_catalog_controller.dart';
 import 'widgets/auth_gradient_button.dart';
 import 'widgets/auth_gradient_header.dart';
@@ -50,6 +51,13 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         showAuthNotice(context, context.l10n.authRegistered, success: true);
+      });
+    }
+    if (ref.read(sessionNoticeProvider) == SessionNotice.replaced) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(sessionNoticeProvider.notifier).clear();
+        showAuthNotice(context, context.l10n.sessionReplaced);
       });
     }
   }

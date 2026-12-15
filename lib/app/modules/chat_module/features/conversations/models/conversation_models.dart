@@ -1,4 +1,5 @@
 import 'package:iuqt/app/core/utils/json_parse.dart';
+import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/chat_feature_models.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/message_models.dart';
 
 class ConversationParticipant {
@@ -173,6 +174,8 @@ class ConversationSummary {
     this.localPinnedPreview,
     this.localHiddenMessageIds = const [],
     this.carriesLocalFlags = false,
+    this.serverPins = const [],
+    this.carriesServerPins = false,
   });
 
   final String conversationId;
@@ -194,6 +197,8 @@ class ConversationSummary {
   final String? localPinnedPreview;
   final List<String> localHiddenMessageIds;
   final bool carriesLocalFlags;
+  final List<PinnedMessage> serverPins;
+  final bool carriesServerPins;
 
   bool get isGroup => type == 'group';
 
@@ -230,6 +235,8 @@ class ConversationSummary {
           json.containsKey('local_cleared_at') ||
           json.containsKey('local_pinned_message_id') ||
           json.containsKey('local_hidden_message_ids'),
+      serverPins: readPinnedMessages(json['server_pins']),
+      carriesServerPins: json.containsKey('server_pins'),
     );
   }
 
@@ -253,6 +260,8 @@ class ConversationSummary {
     List<String>? localHiddenMessageIds,
     bool? carriesLocalFlags,
     bool clearLocalPin = false,
+    List<PinnedMessage>? serverPins,
+    bool? carriesServerPins,
   }) {
     return ConversationSummary(
       conversationId: conversationId,
@@ -278,6 +287,8 @@ class ConversationSummary {
           : (localPinnedPreview ?? this.localPinnedPreview),
       localHiddenMessageIds: localHiddenMessageIds ?? this.localHiddenMessageIds,
       carriesLocalFlags: carriesLocalFlags ?? this.carriesLocalFlags,
+      serverPins: serverPins ?? this.serverPins,
+      carriesServerPins: carriesServerPins ?? this.carriesServerPins,
     );
   }
 
@@ -300,6 +311,8 @@ class ConversationSummary {
     'local_pinned_message_id': localPinnedMessageId,
     'local_pinned_preview': localPinnedPreview,
     'local_hidden_message_ids': localHiddenMessageIds,
+    if (carriesServerPins)
+      'server_pins': serverPins.map((item) => item.toJson()).toList(),
   };
 }
 

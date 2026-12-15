@@ -15,11 +15,25 @@ import '../viewmodels/contacts_controller.dart';
 const _headerBg =
     'assets/iuqt_icons/chatModuleIcons/bg_gradient_screens/chat_module_main_screens_bg.png';
 
-class FriendRequestsScreen extends ConsumerWidget {
+class FriendRequestsScreen extends ConsumerStatefulWidget {
   const FriendRequestsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FriendRequestsScreen> createState() => _FriendRequestsScreenState();
+}
+
+class _FriendRequestsScreenState extends ConsumerState<FriendRequestsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(contactsProvider.notifier).refreshRequests(force: true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final contacts = ref.watch(contactsProvider);
     final top = MediaQuery.viewPaddingOf(context).top;

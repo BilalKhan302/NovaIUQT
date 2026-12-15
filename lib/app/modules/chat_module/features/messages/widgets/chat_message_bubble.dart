@@ -28,10 +28,12 @@ class ChatMessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (message.messageType == 'call') {
-      return _CallLogBubble(
-        message: message,
-        mine: mine,
-        showSender: showSender,
+      return _place(
+        _CallLogBubble(
+          message: message,
+          mine: mine,
+          showSender: showSender,
+        ),
       );
     }
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -73,6 +75,20 @@ class ChatMessageBubble extends StatelessWidget {
               ? CrossAxisAlignment.end
               : CrossAxisAlignment.start,
           children: [
+            if (message.forwarded)
+              Padding(
+                padding: EdgeInsets.only(bottom: 4.h, left: media ? 8.w : 0),
+                child: Text(
+                  message.forwardedManyTimes
+                      ? context.l10n.chatForwardedMany
+                      : context.l10n.chatForwarded,
+                  style: TextStyle(
+                    fontStyle: FontStyle.italic,
+                    fontSize: 12.sp,
+                    color: const Color(0xFF6B7280),
+                  ),
+                ),
+              ),
             if (showSender && !mine && message.sender != null)
               Padding(
                 padding: EdgeInsets.only(bottom: 2.h, left: media ? 4.w : 0),
@@ -179,39 +195,33 @@ class ChatMessageBubble extends StatelessWidget {
         ),
       ),
     );
-    if (!showSender || mine) {
+    return _place(bubble);
+  }
+
+  Widget _place(Widget bubble) {
+    if (!showSender || mine || !showAvatar) {
       return Align(
         alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
         child: bubble,
       );
     }
-    final image = message.sender?.profileImage;
+    final image = absoluteMediaUrl(message.sender?.profileImage);
     return Align(
       alignment: Alignment.centerLeft,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Opacity(
-            opacity: showAvatar ? 1 : 0,
-            child: CircleAvatar(
-              radius: 14.r,
-              backgroundColor: AppColors.theirsBubble,
-              backgroundImage: image != null && image.startsWith('https')
-                  ? cachedUserImage(image)
-                  : null,
-              child: image != null && image.startsWith('https')
-                  ? null
-                  : Text(
-                      message.sender?.label.isNotEmpty == true
-                          ? message.sender!.label.characters.first.toUpperCase()
-                          : '',
-                      style: TextStyle(
-                        fontSize: 11.sp,
-                        color: AppColors.gradientViolet,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-            ),
+          CircleAvatar(
+            radius: 14.r,
+            backgroundColor: const Color(0xFFE8EEF8),
+            backgroundImage: image == null ? null : cachedUserImage(image),
+            child: image == null
+                ? Icon(
+                    Icons.person,
+                    size: 16.r,
+                    color: AppColors.gradientViolet,
+                  )
+                : null,
           ),
           SizedBox(width: 8.w),
           Flexible(child: bubble),
@@ -428,9 +438,6 @@ class _CallLogBubble extends StatelessWidget {
         ],
       ),
     );
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: card,
-    );
+    return card;
   }
 }

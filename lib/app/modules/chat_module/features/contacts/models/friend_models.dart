@@ -257,17 +257,20 @@ class FriendshipStatus {
     required this.userId,
     required this.status,
     this.requestId,
+    this.nickname,
   });
 
   final String userId;
   final String status;
   final String? requestId;
+  final String? nickname;
 
   factory FriendshipStatus.fromJson(Map<String, dynamic> json) {
     return FriendshipStatus(
       userId: jsonString(json['user_id']) ?? '',
       status: jsonString(json['status']) ?? 'none',
       requestId: jsonString(json['request_id']),
+      nickname: jsonString(json['nickname']),
     );
   }
 

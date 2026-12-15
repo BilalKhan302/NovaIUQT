@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../../core/errors/app_failure.dart';
+import '../../auth/session/viewmodels/session_controller.dart';
 import '../../../../../core/errors/failure_message.dart';
 import '../../../../../core/extensions/context_extensions.dart';
 import '../../../../../core/widgets/app_widgets.dart';
@@ -33,9 +34,15 @@ class ConversationFeed extends ConsumerWidget {
             ? failureMessage(l10n, error)
             : l10n.errorsUnknown,
         retryLabel: l10n.commonRetry,
-        onRetry: () => ref.read(conversationListProvider.notifier).refresh(),
+        onRetry: () =>
+            ref.read(conversationListProvider.notifier).refresh(force: true),
       ),
       data: (state) {
+        final ready =
+            ref.watch(sessionProvider).value?.status == SessionStatus.ready;
+        if (state.items.isEmpty && !ready) {
+          return const ConversationSkeleton();
+        }
         final archivedItems =
             ref.watch(archivedChatsProvider).asData?.value ??
             const <ConversationSummary>[];
@@ -60,7 +67,7 @@ class ConversationFeed extends ConsumerWidget {
         }
         return BrandRefreshIndicator(
           onRefresh: () =>
-              ref.read(conversationListProvider.notifier).refresh(),
+              ref.read(conversationListProvider.notifier).refresh(force: true),
           child: NotificationListener<ScrollNotification>(
             onNotification: (notification) {
               final metrics = notification.metrics;

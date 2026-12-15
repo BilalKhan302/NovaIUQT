@@ -38,7 +38,14 @@ abstract final class ApiPaths {
 
   static String friend(String userId) => '/api/v1/friends/$userId';
 
+  static const friendBlock = '/api/v1/friends/block';
+
+  static String friendUnblock(String userId) => '/api/v1/friends/block/$userId';
+
   static String friendStatus(String userId) => '/api/v1/friends/status/$userId';
+
+  static String friendNickname(String userId) =>
+      '/api/v1/friends/nicknames/$userId';
 
   static String media(String mediaId) => '/api/v1/media/$mediaId';
 
@@ -53,6 +60,28 @@ abstract final class ApiPaths {
 
   static String editMessage(String conversationId, String messageId) =>
       '/api/v1/chat/conversations/$conversationId/messages/$messageId';
+
+  static String messagePin(String conversationId, String messageId) =>
+      '/api/v1/chat/conversations/$conversationId/messages/$messageId/pin';
+
+  static String conversationPins(String conversationId) =>
+      '/api/v1/chat/conversations/$conversationId/pins';
+
+  static String conversationMedia(String conversationId) =>
+      '/api/v1/chat/conversations/$conversationId/media';
+
+  static String messageSearch(String conversationId) =>
+      '/api/v1/chat/conversations/$conversationId/messages/search';
+
+  static String messageAround(String conversationId, String messageId) =>
+      '/api/v1/chat/conversations/$conversationId/messages/around/$messageId';
+
+  static const forwardMessages = '/api/v1/chat/messages/forward';
+
+  static const shareContact = '/api/v1/chat/messages/share-contact';
+
+  static String sendContact(String conversationId) =>
+      '/api/v1/chat/conversations/$conversationId/messages/contact';
 
   static String mediaMessage(String conversationId) =>
       '/api/v1/chat/conversations/$conversationId/messages/media';

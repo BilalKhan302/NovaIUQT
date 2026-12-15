@@ -7,9 +7,7 @@ import 'package:iuqt/app/core/errors/app_failure.dart';
 import 'package:iuqt/app/core/errors/failure_message.dart';
 import 'package:iuqt/app/core/extensions/context_extensions.dart';
 import 'package:iuqt/app/core/widgets/cached_user_image.dart';
-import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
 import '../../session/viewmodels/session_controller.dart';
-import '../models/profile_models.dart';
 import '../viewmodels/profile_form_controller.dart';
 
 final profileLocalPhotoProvider = NotifierProvider<ProfileLocalPhoto, String?>(
@@ -73,17 +71,11 @@ Future<void> pickProfilePhoto(BuildContext context, WidgetRef ref) async {
     );
     if (file == null || !context.mounted) return;
     ref.read(profileLocalPhotoProvider.notifier).show(file.path);
-    final uploaded = await ref
-        .read(chatMediaRepositoryProvider)
-        .upload(file.path, file.name);
     if (!context.mounted) return;
     final previous = ref.read(sessionProvider).value?.profile?.profileImage;
-    final url = absoluteMediaUrl(uploaded.url) ?? uploaded.url;
     final ok = await ref
         .read(profileFormProvider.notifier)
-        .save(
-          UpdateProfileRequest(profileImage: url, includeProfileImage: true),
-        );
+        .saveAvatar(file.path, file.name);
     if (!context.mounted) return;
     if (!ok) {
       ref.read(profileLocalPhotoProvider.notifier).clear();

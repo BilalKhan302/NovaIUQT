@@ -7,6 +7,7 @@ import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_files.dart'
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
 import 'package:iuqt/app/modules/chat_module/shared/models/chat_message_item.dart';
+import 'contact_card.dart';
 import 'video_message_bubble.dart';
 import 'voice_message_bubble.dart';
 
@@ -22,6 +23,8 @@ class ChatMessageContent extends StatelessWidget {
       'image' => ChatImageContent(message: message),
       'video' => VideoMessageBubble(message: message),
       'audio' => VoiceMessageBubble(message: message, mine: mine),
+      'contact' when message.sharedContact != null =>
+        ContactCard(contact: message.sharedContact!),
       _ => ChatTextContent(text: message.content),
     };
   }

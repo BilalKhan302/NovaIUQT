@@ -92,6 +92,15 @@ class ChatLiveEvents {
 }
 
 /// Edit is offered only for the sender's own text, inside the server window.
+bool canDeleteForEveryone(ChatMessageItem message, String? myId, [DateTime? clock]) {
+  if (myId == null || message.senderId != myId) return false;
+  if (message.isLocal || message.deleted) return false;
+  final created = message.createdAt;
+  if (created == null) return false;
+  final now = (clock ?? DateTime.now()).toUtc();
+  return now.difference(created.toUtc()) <= ChatLimits.editWindow;
+}
+
 bool canEditMessage(ChatMessageItem message, String? myId, [DateTime? clock]) {
   if (myId == null || message.senderId != myId) return false;
   if (message.isLocal || message.deleted || message.messageType != 'text') {

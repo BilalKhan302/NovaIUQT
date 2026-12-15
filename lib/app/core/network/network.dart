@@ -19,15 +19,22 @@ final sessionEventsProvider = Provider<SessionEvents>((ref) {
 
 class SessionEvents {
   final _expired = StreamController<void>.broadcast();
+  final _replaced = StreamController<void>.broadcast();
 
   Stream<void> get onExpired => _expired.stream;
+  Stream<void> get onReplaced => _replaced.stream;
 
   void notifyExpired() {
     if (!_expired.isClosed) _expired.add(null);
   }
 
+  void notifyReplaced() {
+    if (!_replaced.isClosed) _replaced.add(null);
+  }
+
   void dispose() {
     _expired.close();
+    _replaced.close();
   }
 }
 
@@ -88,10 +95,16 @@ class TokenRefresher {
         refreshToken: pair.refreshToken,
         accessTokenExpiresAt: pair.accessTokenExpiresAt,
         refreshTokenExpiresAt: pair.refreshTokenExpiresAt,
+        sessionId: pair.sessionId,
       );
       return true;
     } on DioException catch (error) {
       final failure = AppFailure.fromDio(error);
+      if (isSessionReplacement(failure)) {
+        await _store.clearSession();
+        _events.notifyReplaced();
+        return false;
+      }
       if (failure.code == FailureCode.unauthorized ||
           failure.code == FailureCode.forbidden ||
           failure.code == FailureCode.notFound) {
@@ -121,6 +134,7 @@ final dioProvider = Provider<Dio>((ref) {
       dio: dio,
       store: ref.watch(secureStorageProvider),
       refresher: ref.watch(tokenRefresherProvider),
+      events: ref.watch(sessionEventsProvider),
     ),
   );
   if (kDebugMode) {
@@ -139,13 +153,16 @@ class AuthInterceptor extends Interceptor {
     required Dio dio,
     required SecureStorageService store,
     required TokenRefresher refresher,
+    required SessionEvents events,
   }) : _dio = dio,
        _store = store,
-       _refresher = refresher;
+       _refresher = refresher,
+       _events = events;
 
   final Dio _dio;
   final SecureStorageService _store;
   final TokenRefresher _refresher;
+  final SessionEvents _events;
 
   @override
   Future<void> onRequest(
@@ -170,6 +187,12 @@ class AuthInterceptor extends Interceptor {
     final status = err.response?.statusCode;
     final alreadyRetried = err.requestOptions.extra['retried'] == true;
     final failure = AppFailure.fromDio(err);
+    if (isSessionReplacement(failure)) {
+      await _store.clearSession();
+      _events.notifyReplaced();
+      handler.next(err);
+      return;
+    }
     final canRefresh =
         status == 401 &&
         !alreadyRetried &&
@@ -203,10 +226,27 @@ class AuthInterceptor extends Interceptor {
   }
 }
 
+final _sharedRequests = <String, Future<Object?>>{};
+
+/// Two screens asking for the same page at the same moment share one request.
+Future<T> shareInFlight<T>(String key, Future<T> Function() run) {
+  final current = _sharedRequests[key];
+  if (current != null) return current as Future<T>;
+  final task = run();
+  _sharedRequests[key] = task;
+  return task.whenComplete(() {
+    if (identical(_sharedRequests[key], task)) _sharedRequests.remove(key);
+  });
+}
+
 class AppLogInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    debugPrint('→ ${options.method} ${options.uri.path}');
+    final query = options.uri.query;
+    final path = query.isEmpty
+        ? options.uri.path
+        : '${options.uri.path}?$query';
+    debugPrint('→ ${options.method} $path');
     handler.next(options);
   }
 
@@ -215,7 +255,11 @@ class AppLogInterceptor extends Interceptor {
     Response<dynamic> response,
     ResponseInterceptorHandler handler,
   ) {
-    debugPrint('← ${response.statusCode} ${response.requestOptions.uri.path}');
+    final answered = response.requestOptions.uri;
+    final answeredPath = answered.query.isEmpty
+        ? answered.path
+        : '${answered.path}?${answered.query}';
+    debugPrint('← ${response.statusCode} $answeredPath');
     handler.next(response);
   }
 

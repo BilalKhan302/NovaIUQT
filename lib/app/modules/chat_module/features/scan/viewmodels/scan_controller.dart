@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:iuqt/app/core/errors/app_failure.dart';
@@ -159,9 +161,19 @@ class ScanLookupController extends AsyncNotifier<ScanLookup> {
     if (current == null || user == null || current.busy) return;
     state = AsyncData(current.copyWith(busy: true, clearFailure: true));
     try {
-      await ref.read(friendRepositoryProvider).send(user.id);
+      final request = await ref.read(friendRepositoryProvider).send(user.id);
+      ref.read(contactsProvider.notifier).rememberSent(
+        SentFriendRequest(
+          id: request.id,
+          receiverId: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          profileImage: user.profileImage,
+          createdAt: request.createdAt ?? DateTime.now(),
+        ),
+      );
+      unawaited(ref.read(contactsProvider.notifier).refreshRequests(force: true));
       final status = await ref.read(friendRepositoryProvider).status(user.id);
-      ref.invalidate(contactsProvider);
       if (!ref.mounted) return;
       state = AsyncData(current.copyWith(busy: false, status: status, clearFailure: true));
     } on AppFailure catch (failure) {

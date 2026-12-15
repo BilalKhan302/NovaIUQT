@@ -34,6 +34,54 @@ class MessageSender {
   };
 }
 
+class SharedContact {
+  const SharedContact({
+    required this.userId,
+    this.username,
+    this.displayName,
+    this.profileImage,
+    this.isFriend = false,
+  });
+
+  final String userId;
+  final String? username;
+  final String? displayName;
+  final String? profileImage;
+  final bool isFriend;
+
+  String get label {
+    if (displayName != null && displayName!.isNotEmpty) return displayName!;
+    if (username != null && username!.isNotEmpty) return username!;
+    return userId;
+  }
+
+  factory SharedContact.fromJson(Map<String, dynamic> json) {
+    return SharedContact(
+      userId: jsonString(json['user_id']) ?? '',
+      username: jsonString(json['username']),
+      displayName: jsonString(json['display_name']),
+      profileImage: jsonString(json['profile_image']),
+      isFriend: jsonBool(json['is_friend']) ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'user_id': userId,
+    'username': username,
+    'display_name': displayName,
+    'profile_image': profileImage,
+    'is_friend': isFriend,
+  };
+}
+
+SharedContact? readSharedContact(Map<String, dynamic> json) {
+  final raw = jsonMap(json['shared_contact']);
+  if (raw == null) return null;
+  final contact = SharedContact.fromJson(raw);
+  if (contact.userId.isEmpty) return null;
+  return contact;
+}
+
 class HistoryMessage {
   const HistoryMessage({
     required this.messageId,
@@ -57,6 +105,9 @@ class HistoryMessage {
     this.edited = false,
     this.editedAt,
     this.deleted = false,
+    this.forwarded = false,
+    this.forwardedManyTimes = false,
+    this.sharedContact,
   });
 
   final String messageId;
@@ -80,6 +131,9 @@ class HistoryMessage {
   final bool edited;
   final DateTime? editedAt;
   final bool deleted;
+  final bool forwarded;
+  final bool forwardedManyTimes;
+  final SharedContact? sharedContact;
 
   factory HistoryMessage.fromJson(Map<String, dynamic> json) {
     final sender = jsonMap(json['sender']);
@@ -106,6 +160,9 @@ class HistoryMessage {
       edited: jsonBool(json['edited']) ?? false,
       editedAt: jsonDate(json['edited_at']),
       deleted: jsonBool(json['deleted']) ?? false,
+      forwarded: jsonBool(json['forwarded']) ?? false,
+      forwardedManyTimes: jsonBool(json['forwarded_many_times']) ?? false,
+      sharedContact: readSharedContact(json),
     );
   }
 
@@ -132,6 +189,9 @@ class HistoryMessage {
     'edited': edited,
     'edited_at': editedAt?.toUtc().toIso8601String(),
     'deleted': deleted,
+    'forwarded': forwarded,
+    'forwarded_many_times': forwardedManyTimes,
+    'shared_contact': sharedContact?.toJson(),
   };
 }
 
@@ -172,6 +232,7 @@ class MessageHistoryPage {
     this.nextCursor,
     this.online,
     this.lastSeenAt,
+    this.pinnedRaw,
   });
 
   final List<HistoryMessage> items;
@@ -181,6 +242,7 @@ class MessageHistoryPage {
   final bool canMessage;
   final bool? online;
   final DateTime? lastSeenAt;
+  final List<Map<String, dynamic>>? pinnedRaw;
 
   factory MessageHistoryPage.fromJson(Map<String, dynamic> json) {
     return MessageHistoryPage(
@@ -194,6 +256,9 @@ class MessageHistoryPage {
       canMessage: jsonBool(json['can_message']) ?? false,
       online: jsonBool(json['online']),
       lastSeenAt: jsonDate(json['last_seen_at']),
+      pinnedRaw: json.containsKey('pinned_messages')
+          ? jsonMapList(json['pinned_messages'])
+          : null,
     );
   }
 
@@ -293,6 +358,9 @@ class SentMessage {
     this.edited = false,
     this.editedAt,
     this.deleted = false,
+    this.forwarded = false,
+    this.forwardedManyTimes = false,
+    this.sharedContact,
   });
 
   final String id;
@@ -317,6 +385,9 @@ class SentMessage {
   final bool edited;
   final DateTime? editedAt;
   final bool deleted;
+  final bool forwarded;
+  final bool forwardedManyTimes;
+  final SharedContact? sharedContact;
 
   HistoryMessage toHistory() {
     return HistoryMessage(
@@ -340,6 +411,9 @@ class SentMessage {
       edited: edited,
       editedAt: editedAt,
       deleted: deleted,
+      forwarded: forwarded,
+      forwardedManyTimes: forwardedManyTimes,
+      sharedContact: sharedContact,
     );
   }
 
@@ -373,6 +447,9 @@ class SentMessage {
       edited: jsonBool(json['edited']) ?? false,
       editedAt: jsonDate(json['edited_at']),
       deleted: jsonBool(json['deleted']) ?? false,
+      forwarded: jsonBool(json['forwarded']) ?? false,
+      forwardedManyTimes: jsonBool(json['forwarded_many_times']) ?? false,
+      sharedContact: readSharedContact(json),
     );
   }
 
@@ -399,6 +476,9 @@ class SentMessage {
     'edited': edited,
     'edited_at': editedAt?.toUtc().toIso8601String(),
     'deleted': deleted,
+    'forwarded': forwarded,
+    'forwarded_many_times': forwardedManyTimes,
+    'shared_contact': sharedContact?.toJson(),
   };
 }
 

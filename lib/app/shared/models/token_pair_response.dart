@@ -7,6 +7,7 @@ class TokenPairResponse {
     this.message,
     this.accessTokenExpiresAt,
     this.refreshTokenExpiresAt,
+    this.sessionId,
   });
 
   final String? message;
@@ -14,6 +15,7 @@ class TokenPairResponse {
   final String refreshToken;
   final DateTime? accessTokenExpiresAt;
   final DateTime? refreshTokenExpiresAt;
+  final String? sessionId;
 
   factory TokenPairResponse.fromJson(Map<String, dynamic> json) {
     final access = jsonString(json['access_token']);
@@ -30,6 +32,7 @@ class TokenPairResponse {
       refreshToken: refresh,
       accessTokenExpiresAt: jsonDate(json['access_token_expires_at']),
       refreshTokenExpiresAt: jsonDate(json['refresh_token_expires_at']),
+      sessionId: jsonString(json['session_id']),
     );
   }
 

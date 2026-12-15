@@ -77,6 +77,15 @@ class ContactsController extends AsyncNotifier<ContactsState> {
     return _load();
   }
 
+  void rememberSent(SentFriendRequest item) {
+    final current = state.value;
+    if (current == null || item.id.isEmpty) return;
+    if (current.sent.any((entry) => entry.id == item.id)) return;
+    state = AsyncData(
+      current.copyWith(sent: [item, ...current.sent], clearFailure: true),
+    );
+  }
+
   Future<void> refreshRequests({bool force = false}) async {
     if (_pending > 0) return;
     final now = DateTime.now();
@@ -89,7 +98,10 @@ class ContactsController extends AsyncNotifier<ContactsState> {
     _requestsAt = now;
     final stamp = _stamp;
     final current = state.value;
-    if (current == null) return;
+    if (current == null) {
+      if (force) unawaited(refresh());
+      return;
+    }
     try {
       final repository = ref.read(friendRepositoryProvider);
       final received = await repository.received();
@@ -367,8 +379,18 @@ class UserSearchController extends Notifier<UserSearchState> {
       status: FriendshipStatus(userId: user.id, status: 'request_sent'),
     );
     try {
-      await ref.read(friendRepositoryProvider).send(user.id);
-      unawaited(ref.read(contactsProvider.notifier).refreshRequests());
+      final request = await ref.read(friendRepositoryProvider).send(user.id);
+      ref.read(contactsProvider.notifier).rememberSent(
+        SentFriendRequest(
+          id: request.id,
+          receiverId: request.receiverId.isEmpty ? user.id : request.receiverId,
+          username: user.username,
+          displayName: user.displayName,
+          profileImage: user.profileImage,
+          createdAt: request.createdAt ?? DateTime.now(),
+        ),
+      );
+      unawaited(ref.read(contactsProvider.notifier).refreshRequests(force: true));
       return null;
     } on AppFailure catch (failure) {
       if (!ref.mounted) return failure;

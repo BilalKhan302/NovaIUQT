@@ -144,6 +144,15 @@ class ChatSocketController with WidgetsBindingObserver {
     });
   }
 
+  Future<void> _kickIfOtherSession(SessionReplacedEvent event) async {
+    final mine = await _ref.read(secureStorageProvider).readSessionId();
+    if (mine != null && mine.isNotEmpty && mine == event.sessionId) return;
+    _closed = true;
+    _retryTimer?.cancel();
+    _ref.read(sessionEventsProvider).notifyReplaced();
+    await _dropChannel();
+  }
+
   Future<void> disconnect() async {
     _closed = true;
     _retryTimer?.cancel();
@@ -226,6 +235,9 @@ class ChatSocketController with WidgetsBindingObserver {
       if (map == null || _events.isClosed) return;
       final event = ServerWsEvent.parse(map);
       if (event is ConnectionReadyEvent) _attempt = 0;
+      if (event is SessionReplacedEvent) {
+        unawaited(_kickIfOtherSession(event));
+      }
       _events.add(event);
     } catch (_) {
       if (!_events.isClosed) {

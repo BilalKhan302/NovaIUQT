@@ -15,6 +15,7 @@ import 'package:iuqt/app/core/theme/app_colors.dart';
 import 'package:iuqt/app/core/theme/tone.dart';
 import 'package:iuqt/app/modules/chat_module/features/calling/viewmodels/call_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/apis/chat_repository.dart';
+import '../../conversations/viewmodels/conversation_list_controller.dart';
 import '../apis/contact_repositories.dart';
 import '../models/friend_models.dart';
 import '../viewmodels/contacts_controller.dart';
@@ -53,7 +54,6 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
     if (widget.knownFriend) {
       _status = FriendshipStatus(userId: widget.userId, status: 'friends');
       _loaded = true;
-      return;
     }
     _loadStatus();
   }
@@ -64,6 +64,7 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
       if (!mounted) return;
       setState(() {
         _status = status;
+        _blocked = status.status == 'blocked';
         _loaded = true;
       });
     } on AppFailure {
@@ -133,8 +134,18 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
       _loaded = true;
     });
     try {
-      await ref.read(friendRepositoryProvider).send(widget.userId);
-      unawaited(ref.read(contactsProvider.notifier).refreshRequests());
+      final request = await ref.read(friendRepositoryProvider).send(widget.userId);
+      ref.read(contactsProvider.notifier).rememberSent(
+        SentFriendRequest(
+          id: request.id,
+          receiverId: widget.userId,
+          username: widget.username,
+          displayName: widget.title,
+          profileImage: widget.imageUrl,
+          createdAt: request.createdAt ?? DateTime.now(),
+        ),
+      );
+      unawaited(ref.read(contactsProvider.notifier).refreshRequests(force: true));
       if (!mounted) return;
       context.showMessage(context.l10n.contactsStatusSent);
     } on AppFailure catch (failure) {
@@ -169,6 +180,37 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
       return;
     }
     context.showMessage(context.l10n.commonDone);
+  }
+
+  Future<bool> _applyBlock(bool value) async {
+    final previous = _blocked;
+    setState(() => _blocked = value);
+    try {
+      final repository = ref.read(friendRepositoryProvider);
+      if (value) {
+        await repository.block(widget.userId);
+      } else {
+        await repository.unblock(widget.userId);
+      }
+      if (!mounted) return true;
+      setState(() {
+        _status = FriendshipStatus(
+          userId: widget.userId,
+          status: value ? 'blocked' : 'none',
+        );
+      });
+      await ref
+          .read(conversationListProvider.notifier)
+          .setPeerMessaging(widget.userId, !value);
+      unawaited(ref.read(contactsProvider.notifier).refresh());
+      return true;
+    } on AppFailure catch (failure) {
+      if (!mounted) return false;
+      if (value && failure.code == FailureCode.conflict) return true;
+      setState(() => _blocked = previous);
+      context.showMessage(failureMessage(context.l10n, failure));
+      return false;
+    }
   }
 
   Future<void> _sheet() async {
@@ -237,9 +279,10 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
                             activeTrackColor: const Color(0xFFD1D5DE),
                             inactiveThumbColor: Colors.white,
                             inactiveTrackColor: const Color(0xFFE6E8EE),
-                            onChanged: (value) {
+                            onChanged: (value) async {
                               setSheet(() => blocked = value);
-                              setState(() => _blocked = value);
+                              final ok = await _applyBlock(value);
+                              if (!ok) setSheet(() => blocked = !value);
                             },
                           ),
                         ],

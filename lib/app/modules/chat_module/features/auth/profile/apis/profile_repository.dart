@@ -20,6 +20,10 @@ class ProfileRepository {
     return guardApi(() => _api.update(request));
   }
 
+  Future<UserProfile> updateAvatar(String path, String filename) {
+    return guardApi(() => _api.updateAvatar(path, filename));
+  }
+
   Future<UsernameCheckResponse> checkUsername(String username) {
     return guardApi(() => _api.checkUsername(username));
   }

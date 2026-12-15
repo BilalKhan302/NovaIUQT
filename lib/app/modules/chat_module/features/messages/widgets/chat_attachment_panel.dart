@@ -16,6 +16,7 @@ class ChatAttachmentPanel extends StatelessWidget {
       (Icons.photo_camera_outlined, l10n.chatPickCamera, 'camera'),
       (Icons.videocam_outlined, l10n.chatPickVideo, 'video'),
       (Icons.audio_file_outlined, l10n.chatPickAudio, 'audio'),
+      (Icons.person_outline, l10n.chatShareContact, 'contact'),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),

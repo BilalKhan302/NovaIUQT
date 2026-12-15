@@ -68,11 +68,14 @@ class SecureStorageService {
 
   Future<String?> readRefreshToken() => _store.read(StorageKeys.refreshToken);
 
+  Future<String?> readSessionId() => _store.read(StorageKeys.sessionId);
+
   Future<void> saveSession({
     required String accessToken,
     required String refreshToken,
     DateTime? accessTokenExpiresAt,
     DateTime? refreshTokenExpiresAt,
+    String? sessionId,
   }) async {
     await _store.write(StorageKeys.accessToken, accessToken);
     await _store.write(StorageKeys.refreshToken, refreshToken);
@@ -84,6 +87,9 @@ class SecureStorageService {
       StorageKeys.refreshTokenExpiresAt,
       refreshTokenExpiresAt?.toUtc().toIso8601String(),
     );
+    if (sessionId != null && sessionId.isNotEmpty) {
+      await _store.write(StorageKeys.sessionId, sessionId);
+    }
   }
 
   Future<void> clearSession() async {
@@ -91,5 +97,6 @@ class SecureStorageService {
     await _store.delete(StorageKeys.refreshToken);
     await _store.delete(StorageKeys.accessTokenExpiresAt);
     await _store.delete(StorageKeys.refreshTokenExpiresAt);
+    await _store.delete(StorageKeys.sessionId);
   }
 }

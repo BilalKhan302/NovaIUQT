@@ -14,6 +14,7 @@ import '../../../../chat_module/features/auth/session/viewmodels/session_control
 import '../../../../../core/errors/app_failure.dart';
 import '../../../../../core/errors/failure_message.dart';
 import '../../../../../core/extensions/context_extensions.dart';
+import '../../../../../core/widgets/themed_dialog.dart';
 import '../../../../../core/localization/generated/app_localizations.dart';
 import '../../../../../core/routing/app_routes.dart';
 import '../models/conversation_models.dart';
@@ -78,6 +79,9 @@ class ConversationTile extends ConsumerWidget {
       'image' => l10n.chatPreviewImage,
       'video' => l10n.chatPreviewVideo,
       'audio' => l10n.chatPreviewAudio,
+      'contact' => preview?.content?.isNotEmpty == true
+          ? l10n.chatPreviewContactNamed(preview!.content!)
+          : l10n.chatPreviewContact,
       'call' => callLogPreview(l10n, preview?.content, preview?.durationSeconds),
       _ => preview?.content ?? '',
     };
@@ -237,27 +241,18 @@ class ConversationTile extends ConsumerWidget {
     ConversationSummary item,
   ) async {
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.chatDeleteTitle),
-        content: Text(l10n.chatDeleteBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.chatDelete),
-          ),
-        ],
-      ),
+    final confirmed = await showThemedConfirm(
+      context,
+      title: l10n.chatDeleteTitle,
+      body: l10n.chatDeleteBody,
+      cancel: l10n.commonCancel,
+      confirm: l10n.chatDelete,
     );
-    if (confirmed != true || !context.mounted) return;
-    await _run(context, ref, () {
-      return ref.read(conversationListProvider.notifier).deleteChat(item);
-    });
+    if (!confirmed || !context.mounted) return;
+    final failure = await ref.read(conversationListProvider.notifier).deleteChat(item);
+    if (failure != null && context.mounted) {
+      context.showMessage(failureMessage(context.l10n, failure));
+    }
   }
 }
 

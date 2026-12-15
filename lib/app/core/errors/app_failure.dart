@@ -102,7 +102,13 @@ const tokenRejectionMessages = <String>{
 
 bool isAccessTokenRejection(AppFailure failure) {
   if (failure.code != FailureCode.unauthorized) return false;
+  if (isSessionReplacement(failure)) return false;
   final message = failure.serverMessage?.trim().toLowerCase();
   if (message == null || message.isEmpty) return true;
   return tokenRejectionMessages.contains(message);
+}
+
+bool isSessionReplacement(AppFailure failure) {
+  final message = failure.serverMessage?.trim().toLowerCase() ?? '';
+  return message.contains('session replaced') || message.contains('session revoked');
 }

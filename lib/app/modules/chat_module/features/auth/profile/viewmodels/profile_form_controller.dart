@@ -61,6 +61,24 @@ class ProfileFormController extends Notifier<ProfileFormState> {
     }
   }
 
+  Future<bool> saveAvatar(String path, String filename) async {
+    if (state.isBusy) return false;
+    state = state.copyWith(action: ProfileAction.save, clearFailure: true);
+    try {
+      final profile = await ref
+          .read(profileRepositoryProvider)
+          .updateAvatar(path, filename);
+      if (!ref.mounted) return true;
+      ref.read(sessionProvider.notifier).applyProfile(profile);
+      state = const ProfileFormState();
+      return true;
+    } on AppFailure catch (failure) {
+      if (!ref.mounted) return false;
+      state = state.copyWith(action: ProfileAction.none, failure: failure);
+      return false;
+    }
+  }
+
   Future<bool> save(UpdateProfileRequest request) async {
     if (state.isBusy) return false;
     state = state.copyWith(action: ProfileAction.save, clearFailure: true);

@@ -441,6 +441,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'You can read this history, but you are no longer friends, so new messages are turned off.';
 
   @override
+  String get chatBlockedMine =>
+      'You blocked this user. Unblock them before you can send messages.';
+
+  @override
+  String get chatBlockedTheirs =>
+      'This user blocked you, so you can\'t send messages.';
+
+  @override
   String get chatTypeMessage => 'Message';
 
   @override
@@ -709,7 +717,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String chatSelectedCount(int count) {
-    return 'Selected: $count';
+    return '$count selected';
   }
 
   @override
@@ -1529,4 +1537,92 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSearch => 'Search';
+
+  @override
+  String get sessionReplaced =>
+      'This account was signed in on another device. Sign in again to continue.';
+
+  @override
+  String get chatClearCache => 'Clear cache';
+
+  @override
+  String get chatClearCacheBody =>
+      'This removes downloaded photos, videos, and voice notes from this phone. Messages stay, and files can be downloaded again.';
+
+  @override
+  String get chatClearCacheDone => 'Downloaded files were cleared.';
+
+  @override
+  String get chatForward => 'Forward';
+
+  @override
+  String get chatForwarded => 'Forwarded';
+
+  @override
+  String get chatForwardedMany => 'Forwarded many times';
+
+  @override
+  String get chatForwardLimit =>
+      'Choose up to 20 messages that are still available.';
+
+  @override
+  String get chatPin24h => 'Pin for 24 hours';
+
+  @override
+  String get chatPin7d => 'Pin for 7 days';
+
+  @override
+  String get chatPin30d => 'Pin for 30 days';
+
+  @override
+  String get chatShareContact => 'Share contact';
+
+  @override
+  String get chatContactCard => 'Contact';
+
+  @override
+  String get chatAddFriend => 'Add friend';
+
+  @override
+  String get chatMessageContact => 'Message';
+
+  @override
+  String get chatMyContact => 'My contact';
+
+  @override
+  String get chatNickname => 'Alias';
+
+  @override
+  String get chatNicknameHint => 'Only you can see this name';
+
+  @override
+  String get chatNicknameSaved => 'Alias saved';
+
+  @override
+  String get chatNicknameCleared => 'Alias cleared';
+
+  @override
+  String get chatSearchDate => 'Search by date';
+
+  @override
+  String get chatSearchRange => 'Date range';
+
+  @override
+  String get chatSearchEmpty => 'No matching messages';
+
+  @override
+  String get chatGalleryLinks => 'Links';
+
+  @override
+  String get chatPreviewContact => 'Contact';
+
+  @override
+  String chatPreviewContactNamed(String name) {
+    return 'Contact: $name';
+  }
+
+  @override
+  String chatDeleteMixed(int eligible, int total) {
+    return '$eligible of $total can be deleted for everyone';
+  }
 }
