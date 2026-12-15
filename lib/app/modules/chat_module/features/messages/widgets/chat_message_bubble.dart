@@ -15,6 +15,7 @@ class ChatMessageBubble extends StatelessWidget {
     required this.mine,
     required this.showSender,
     this.showAvatar = true,
+    this.senderName,
     this.onRetry,
     super.key,
   });
@@ -23,7 +24,16 @@ class ChatMessageBubble extends StatelessWidget {
   final bool mine;
   final bool showSender;
   final bool showAvatar;
+  final String? senderName;
   final VoidCallback? onRetry;
+
+  String? get _senderLabel {
+    final override = senderName?.trim();
+    if (override != null && override.isNotEmpty) return override;
+    final label = message.sender?.label;
+    if (label == null || label.isEmpty) return null;
+    return label;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +43,7 @@ class ChatMessageBubble extends StatelessWidget {
           message: message,
           mine: mine,
           showSender: showSender,
+          senderName: _senderLabel,
         ),
       );
     }
@@ -89,11 +100,11 @@ class ChatMessageBubble extends StatelessWidget {
                   ),
                 ),
               ),
-            if (showSender && !mine && message.sender != null)
+            if (showSender && !mine && _senderLabel != null)
               Padding(
                 padding: EdgeInsets.only(bottom: 2.h, left: media ? 4.w : 0),
                 child: Text(
-                  message.sender!.label,
+                  _senderLabel!,
                   style: TextStyle(
                     fontSize: 13.sp,
                     color: AppColors.gradientViolet,
@@ -302,6 +313,41 @@ class ChatMessageMeta extends StatelessWidget {
   }
 }
 
+class ChatEventLine extends StatelessWidget {
+  const ChatEventLine({required this.text, super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.trim().isEmpty) return const SizedBox.shrink();
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 28.w),
+      child: Center(
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+          decoration: BoxDecoration(
+            color: dark
+                ? Colors.white.withValues(alpha: 0.12)
+                : const Color(0xFFE7E4F7),
+            borderRadius: BorderRadius.circular(12.r),
+          ),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12.sp,
+              height: 1.3,
+              color: dark ? Colors.white.withValues(alpha: 0.86) : const Color(0xFF5C5678),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ChatDateChip extends StatelessWidget {
   const ChatDateChip({required this.time, super.key});
 
@@ -344,11 +390,13 @@ class _CallLogBubble extends StatelessWidget {
     required this.message,
     required this.mine,
     required this.showSender,
+    this.senderName,
   });
 
   final ChatMessageItem message;
   final bool mine;
   final bool showSender;
+  final String? senderName;
 
   @override
   Widget build(BuildContext context) {
@@ -384,11 +432,11 @@ class _CallLogBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (showSender && !mine && message.sender != null)
+          if (showSender && !mine && senderName != null)
             Padding(
               padding: EdgeInsets.only(bottom: 4.h),
               child: Text(
-                message.sender!.label,
+                senderName!,
                 style: TextStyle(
                   fontSize: 13.sp,
                   color: AppColors.gradientViolet,

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import 'package:iuqt/app/core/widgets/cached_user_image.dart';
 import 'package:iuqt/app/core/extensions/context_extensions.dart';
 import 'package:iuqt/app/core/theme/app_colors.dart';
+import 'package:iuqt/app/core/widgets/themed_dialog.dart';
 import 'package:iuqt/app/core/theme/tone.dart';
 import 'package:iuqt/app/modules/chat_module/features/auth/session/viewmodels/session_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/contacts/viewmodels/contacts_controller.dart';
@@ -178,6 +180,133 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
           }
         });
       },
+    );
+  }
+}
+
+Future<ShareTarget?> showFriendPicker(
+  BuildContext context, {
+  required String title,
+  Set<String> excludeUserIds = const {},
+}) {
+  return showModalBottomSheet<ShareTarget>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) => _FriendSheet(title: title, excludeUserIds: excludeUserIds),
+  );
+}
+
+class _FriendSheet extends ConsumerWidget {
+  const _FriendSheet({required this.title, required this.excludeUserIds});
+
+  final String title;
+  final Set<String> excludeUserIds;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final friends = ref.watch(contactsProvider).value?.friends ?? const [];
+    final seen = <String>{};
+    final rows = [
+      for (final friend in friends)
+        if (friend.id.isNotEmpty &&
+            !excludeUserIds.contains(friend.id) &&
+            seen.add(friend.id))
+          friend,
+    ];
+    return Container(
+      height: 460.h,
+      decoration: BoxDecoration(
+        color: tonePage(context),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22.r)),
+      ),
+      child: Column(
+        children: [
+          SizedBox(height: 10.h),
+          Container(
+            width: 42.w,
+            height: 4.h,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE4E7EF),
+              borderRadius: BorderRadius.circular(4.r),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 8.h),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: toneInk(context, const Color(0xFF241B4B)),
+                  fontSize: 18.sp,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final friend in rows)
+                  ListTile(
+                    leading: _FriendFace(image: friend.profileImage),
+                    title: Text(
+                      friend.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: toneInk(context, const Color(0xFF241B4B)),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onTap: () async {
+                      final choice = await showThemedActions(
+                        context,
+                        title: context.l10n.chatShareConfirm,
+                        body: friend.label,
+                        actions: [
+                          ThemedAction(
+                            id: 'share',
+                            label: context.l10n.chatShareContact,
+                          ),
+                          ThemedAction(
+                            id: 'cancel',
+                            label: context.l10n.commonCancel,
+                          ),
+                        ],
+                      );
+                      if (choice != 'share' || !context.mounted) return;
+                      Navigator.pop(
+                        context,
+                        ShareTarget.user(friend.id, friend.label),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FriendFace extends StatelessWidget {
+  const _FriendFace({this.image});
+
+  final String? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = absoluteMediaUrl(image);
+    return CircleAvatar(
+      radius: 22.r,
+      backgroundColor: const Color(0xFFEDE7FF),
+      backgroundImage: url == null ? null : cachedUserImage(url),
+      child: url == null
+          ? Icon(Icons.person, color: AppColors.gradientViolet, size: 22.r)
+          : null,
     );
   }
 }

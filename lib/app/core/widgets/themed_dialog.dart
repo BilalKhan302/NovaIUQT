@@ -111,15 +111,17 @@ class _ThemedCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              SizedBox(height: 10.h),
-              Text(
-                body,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: toneMuted(context, const Color(0xFF8B93A7)),
-                  fontSize: 14.sp,
+              if (body.trim().isNotEmpty) ...[
+                SizedBox(height: 10.h),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: toneMuted(context, const Color(0xFF8B93A7)),
+                    fontSize: 14.sp,
+                  ),
                 ),
-              ),
+              ],
               SizedBox(height: 16.h),
               for (final action in actions) ...[
                 SizedBox(height: 8.h),

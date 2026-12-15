@@ -25,8 +25,30 @@ class ChatMessageContent extends StatelessWidget {
       'audio' => VoiceMessageBubble(message: message, mine: mine),
       'contact' when message.sharedContact != null =>
         ContactCard(contact: message.sharedContact!),
+      'document' || 'file' => _DocumentContent(name: message.content),
       _ => ChatTextContent(text: message.content),
     };
+  }
+}
+
+class _DocumentContent extends StatelessWidget {
+  const _DocumentContent({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = name.trim().isEmpty ? 'file' : name.trim();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.description_outlined, color: Color(0xFF6D5EF6)),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
+        ),
+      ],
+    );
   }
 }
 

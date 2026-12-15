@@ -426,10 +426,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatCannotMessage => '你们已不再是好友。历史记录仍可阅读，但不能发送新消息。';
 
   @override
-  String get chatBlockedMine => '你已拉黑对方。解除拉黑后才能发送消息。';
+  String get chatBlockedMine => '你已拉黑对方，好友关系已解除。解除拉黑后需要重新发送好友申请，对方同意后才能发消息。';
 
   @override
-  String get chatBlockedTheirs => '对方已将你拉黑，无法发送消息。';
+  String get chatBlockedTheirs => '对方已将你拉黑。在对方解除拉黑之前，你无法发消息，也无法添加好友。';
+
+  @override
+  String get chatNeedFriend => '你们还不是好友。请发送好友申请，对方同意后才能发消息。';
+
+  @override
+  String get chatRequestSentWait => '好友申请已发送。对方同意后才能发消息。';
+
+  @override
+  String get chatRequestReceivedWait => '对方请求加你为好友。同意后才能互相发消息。';
+
+  @override
+  String get contactsUnblock => '解除拉黑';
 
   @override
   String get chatTypeMessage => '输入消息';
@@ -451,6 +463,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatPickVideo => '视频';
+
+  @override
+  String get chatPickDocs => '文档';
 
   @override
   String get chatPickAudio => '语音';
@@ -1230,7 +1245,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatGroupAlias => '我在群里的昵称';
 
   @override
-  String get chatGroupAliasHint => '设置你在本群的显示名称';
+  String get chatGroupAliasHint => '只在本群显示，不会修改你的用户名';
 
   @override
   String get chatGroupAddMemberTitle => '添加成员';
@@ -1530,7 +1545,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatPin30d => '置顶 30 天';
 
   @override
+  String get chatMultiSelect => '多选';
+
+  @override
+  String get chatPinLimit => '最多只能置顶 3 条消息。';
+
+  @override
   String get chatShareContact => '分享联系人';
+
+  @override
+  String get chatShareConfirm => '分享这个联系人？';
 
   @override
   String get chatContactCard => '联系人';
@@ -1555,6 +1579,101 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatNicknameCleared => '备注已清除';
+
+  @override
+  String get chatAliasTooLong => '备注最多 50 个字符';
+
+  @override
+  String chatEventYouAdded(String names) {
+    return '你添加了 $names';
+  }
+
+  @override
+  String chatEventAdded(String actor, String names) {
+    return '$actor 添加了 $names';
+  }
+
+  @override
+  String chatEventAddedYou(String actor) {
+    return '$actor 添加了你';
+  }
+
+  @override
+  String chatEventAddedYouAnd(String actor, String names) {
+    return '$actor 添加了你和 $names';
+  }
+
+  @override
+  String get chatEventYouJoined => '你加入了群聊';
+
+  @override
+  String chatEventJoined(String name) {
+    return '$name 加入了群聊';
+  }
+
+  @override
+  String chatEventYouRemoved(String names) {
+    return '你将 $names 移出了群聊';
+  }
+
+  @override
+  String chatEventRemoved(String actor, String names) {
+    return '$actor 将 $names 移出了群聊';
+  }
+
+  @override
+  String chatEventRemovedYou(String actor) {
+    return '$actor 将你移出了群聊';
+  }
+
+  @override
+  String chatEventRemovedYouAnd(String actor, String names) {
+    return '$actor 将你和 $names 移出了群聊';
+  }
+
+  @override
+  String chatEventRemovedUnknown(String names) {
+    return '$names 已被移出群聊';
+  }
+
+  @override
+  String get chatEventYouLeft => '你退出了群聊';
+
+  @override
+  String chatEventLeft(String name) {
+    return '$name 退出了群聊';
+  }
+
+  @override
+  String chatEventYouMadeAdmin(String name) {
+    return '你将 $name 设为管理员';
+  }
+
+  @override
+  String chatEventMadeAdmin(String actor, String name) {
+    return '$actor 将 $name 设为管理员';
+  }
+
+  @override
+  String chatEventMadeYouAdmin(String actor) {
+    return '$actor 将你设为管理员';
+  }
+
+  @override
+  String get chatEventYouAreAdmin => '你已成为管理员';
+
+  @override
+  String chatEventNowAdmin(String name) {
+    return '$name 已成为管理员';
+  }
+
+  @override
+  String get chatEventYouDemoted => '你不再是管理员';
+
+  @override
+  String chatEventDemoted(String name) {
+    return '$name 不再是管理员';
+  }
 
   @override
   String get chatSearchDate => '按日期搜索';
@@ -2004,10 +2123,22 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatCannotMessage => '你们已不再是好友。历史记录仍可阅读，但不能发送新消息。';
 
   @override
-  String get chatBlockedMine => '你已拉黑对方。解除拉黑后才能发送消息。';
+  String get chatBlockedMine => '你已拉黑对方，好友关系已解除。解除拉黑后需要重新发送好友申请，对方同意后才能发消息。';
 
   @override
-  String get chatBlockedTheirs => '对方已将你拉黑，无法发送消息。';
+  String get chatBlockedTheirs => '对方已将你拉黑。在对方解除拉黑之前，你无法发消息，也无法添加好友。';
+
+  @override
+  String get chatNeedFriend => '你们还不是好友。请发送好友申请，对方同意后才能发消息。';
+
+  @override
+  String get chatRequestSentWait => '好友申请已发送。对方同意后才能发消息。';
+
+  @override
+  String get chatRequestReceivedWait => '对方请求加你为好友。同意后才能互相发消息。';
+
+  @override
+  String get contactsUnblock => '解除拉黑';
 
   @override
   String get chatTypeMessage => '输入消息';
@@ -2029,6 +2160,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatPickVideo => '视频';
+
+  @override
+  String get chatPickDocs => '文档';
 
   @override
   String get chatPickAudio => '语音';
@@ -2808,7 +2942,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatGroupAlias => '我在群里的昵称';
 
   @override
-  String get chatGroupAliasHint => '设置你在本群的显示名称';
+  String get chatGroupAliasHint => '只在本群显示，不会修改你的用户名';
 
   @override
   String get chatGroupAddMemberTitle => '添加成员';
@@ -3108,7 +3242,16 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatPin30d => '置顶 30 天';
 
   @override
+  String get chatMultiSelect => '多选';
+
+  @override
+  String get chatPinLimit => '最多只能置顶 3 条消息。';
+
+  @override
   String get chatShareContact => '分享联系人';
+
+  @override
+  String get chatShareConfirm => '分享这个联系人？';
 
   @override
   String get chatContactCard => '联系人';
@@ -3133,6 +3276,101 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatNicknameCleared => '备注已清除';
+
+  @override
+  String get chatAliasTooLong => '备注最多 50 个字符';
+
+  @override
+  String chatEventYouAdded(String names) {
+    return '你添加了 $names';
+  }
+
+  @override
+  String chatEventAdded(String actor, String names) {
+    return '$actor 添加了 $names';
+  }
+
+  @override
+  String chatEventAddedYou(String actor) {
+    return '$actor 添加了你';
+  }
+
+  @override
+  String chatEventAddedYouAnd(String actor, String names) {
+    return '$actor 添加了你和 $names';
+  }
+
+  @override
+  String get chatEventYouJoined => '你加入了群聊';
+
+  @override
+  String chatEventJoined(String name) {
+    return '$name 加入了群聊';
+  }
+
+  @override
+  String chatEventYouRemoved(String names) {
+    return '你将 $names 移出了群聊';
+  }
+
+  @override
+  String chatEventRemoved(String actor, String names) {
+    return '$actor 将 $names 移出了群聊';
+  }
+
+  @override
+  String chatEventRemovedYou(String actor) {
+    return '$actor 将你移出了群聊';
+  }
+
+  @override
+  String chatEventRemovedYouAnd(String actor, String names) {
+    return '$actor 将你和 $names 移出了群聊';
+  }
+
+  @override
+  String chatEventRemovedUnknown(String names) {
+    return '$names 已被移出群聊';
+  }
+
+  @override
+  String get chatEventYouLeft => '你退出了群聊';
+
+  @override
+  String chatEventLeft(String name) {
+    return '$name 退出了群聊';
+  }
+
+  @override
+  String chatEventYouMadeAdmin(String name) {
+    return '你将 $name 设为管理员';
+  }
+
+  @override
+  String chatEventMadeAdmin(String actor, String name) {
+    return '$actor 将 $name 设为管理员';
+  }
+
+  @override
+  String chatEventMadeYouAdmin(String actor) {
+    return '$actor 将你设为管理员';
+  }
+
+  @override
+  String get chatEventYouAreAdmin => '你已成为管理员';
+
+  @override
+  String chatEventNowAdmin(String name) {
+    return '$name 已成为管理员';
+  }
+
+  @override
+  String get chatEventYouDemoted => '你不再是管理员';
+
+  @override
+  String chatEventDemoted(String name) {
+    return '$name 不再是管理员';
+  }
 
   @override
   String get chatSearchDate => '按日期搜索';

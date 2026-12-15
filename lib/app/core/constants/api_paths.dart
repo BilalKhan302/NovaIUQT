@@ -92,6 +92,9 @@ abstract final class ApiPaths {
   static String group(String conversationId) =>
       '/api/v1/chat/groups/$conversationId';
 
+  static String groupNickname(String conversationId) =>
+      '/api/v1/chat/groups/$conversationId/nickname';
+
   static String groupMembers(String conversationId) =>
       '/api/v1/chat/groups/$conversationId/members';
 

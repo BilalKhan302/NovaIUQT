@@ -42,6 +42,10 @@ class GroupRepository {
     return guardApi(() => _api.update(conversationId, request));
   }
 
+  Future<GroupResponse> setNickname(String conversationId, String nickname) {
+    return guardApi(() => _api.setNickname(conversationId, nickname));
+  }
+
   Future<GroupResponse> addMembers(
     String conversationId,
     List<String> memberIds,

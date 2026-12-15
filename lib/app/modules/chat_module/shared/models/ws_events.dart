@@ -45,7 +45,7 @@ sealed class ServerWsEvent {
       case 'group.member_added':
       case 'group.member_removed':
       case 'group.member_left':
-        return GroupChangedEvent(type, _groupFrom(data));
+        return _groupEvent(type, data);
       case 'session.replaced':
         return SessionReplacedEvent.fromJson(data);
       case 'message.pinned':
@@ -147,11 +147,38 @@ GroupResponse? _groupFrom(Map<String, dynamic> data) {
   }
 }
 
+GroupChangedEvent _groupEvent(String type, Map<String, dynamic> data) {
+  final nested = jsonMap(data['group']);
+  final source = nested ?? data;
+  final ids = jsonStringList(data['changed_user_ids']);
+  final nestedIds = jsonStringList(source['changed_user_ids']);
+  final one = jsonString(data['user_id']) ?? jsonString(source['user_id']);
+  return GroupChangedEvent(
+    type,
+    _groupFrom(data),
+    actorId: jsonString(data['actor_id']) ?? jsonString(source['actor_id']),
+    changedUserIds: ids.isNotEmpty
+        ? ids
+        : nestedIds.isNotEmpty
+        ? nestedIds
+        : (one == null || one.isEmpty)
+        ? const []
+        : [one],
+  );
+}
+
 class GroupChangedEvent extends ServerWsEvent {
-  const GroupChangedEvent(this.name, this.group);
+  const GroupChangedEvent(
+    this.name,
+    this.group, {
+    this.actorId,
+    this.changedUserIds = const [],
+  });
 
   final String name;
   final GroupResponse? group;
+  final String? actorId;
+  final List<String> changedUserIds;
 }
 
 class PresenceUpdateEvent extends ServerWsEvent {

@@ -5,23 +5,44 @@ class MessageSender {
     required this.userId,
     this.username,
     this.displayName,
+    this.nickname,
     this.profileImage,
   });
 
   final String userId;
   final String? username;
   final String? displayName;
+  final String? nickname;
   final String? profileImage;
 
-  String get label => (displayName != null && displayName!.isNotEmpty)
-      ? displayName!
-      : (username ?? userId);
+  String get label {
+    if (nickname != null && nickname!.isNotEmpty) return nickname!;
+    if (displayName != null && displayName!.isNotEmpty) return displayName!;
+    return username ?? userId;
+  }
+
+  MessageSender copyWith({
+    String? username,
+    String? displayName,
+    String? nickname,
+    String? profileImage,
+    bool clearNickname = false,
+  }) {
+    return MessageSender(
+      userId: userId,
+      username: username ?? this.username,
+      displayName: displayName ?? this.displayName,
+      nickname: clearNickname ? null : (nickname ?? this.nickname),
+      profileImage: profileImage ?? this.profileImage,
+    );
+  }
 
   factory MessageSender.fromJson(Map<String, dynamic> json) {
     return MessageSender(
       userId: jsonString(json['user_id']) ?? '',
       username: jsonString(json['username']),
       displayName: jsonString(json['display_name']),
+      nickname: jsonString(json['nickname']) ?? jsonString(json['alias']),
       profileImage: jsonString(json['profile_image']),
     );
   }
@@ -30,6 +51,7 @@ class MessageSender {
     'user_id': userId,
     'username': username,
     'display_name': displayName,
+    'nickname': nickname,
     'profile_image': profileImage,
   };
 }

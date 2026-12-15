@@ -122,6 +122,7 @@ class ScanLookupController extends AsyncNotifier<ScanLookup> {
     }
     final user = await ref.read(userRepositoryProvider).searchByUsername(code.username);
     final status = await ref.read(friendRepositoryProvider).status(user.id);
+    FriendRelationCache.save(status);
     return ScanLookup(
       code: code,
       user: user,
@@ -174,6 +175,7 @@ class ScanLookupController extends AsyncNotifier<ScanLookup> {
       );
       unawaited(ref.read(contactsProvider.notifier).refreshRequests(force: true));
       final status = await ref.read(friendRepositoryProvider).status(user.id);
+      FriendRelationCache.save(status);
       if (!ref.mounted) return;
       state = AsyncData(current.copyWith(busy: false, status: status, clearFailure: true));
     } on AppFailure catch (failure) {
@@ -192,6 +194,7 @@ class ScanLookupController extends AsyncNotifier<ScanLookup> {
     try {
       await ref.read(friendRepositoryProvider).accept(requestId);
       final status = await ref.read(friendRepositoryProvider).status(user.id);
+      FriendRelationCache.save(status);
       ref.invalidate(contactsProvider);
       if (!ref.mounted) return;
       state = AsyncData(current.copyWith(busy: false, status: status, clearFailure: true));

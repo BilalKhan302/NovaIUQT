@@ -924,14 +924,38 @@ abstract class AppLocalizations {
   /// No description provided for @chatBlockedMine.
   ///
   /// In en, this message translates to:
-  /// **'You blocked this user. Unblock them before you can send messages.'**
+  /// **'You blocked this user, so you are no longer friends. After you unblock, send a friend request. You can message only after they accept.'**
   String get chatBlockedMine;
 
   /// No description provided for @chatBlockedTheirs.
   ///
   /// In en, this message translates to:
-  /// **'This user blocked you, so you can\'t send messages.'**
+  /// **'This user blocked you. You can\'t send messages or a friend request until they unblock you.'**
   String get chatBlockedTheirs;
+
+  /// No description provided for @chatNeedFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not friends. Send a friend request. Messaging stays off until they accept.'**
+  String get chatNeedFriend;
+
+  /// No description provided for @chatRequestSentWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend request sent. You can message after they accept.'**
+  String get chatRequestSentWait;
+
+  /// No description provided for @chatRequestReceivedWait.
+  ///
+  /// In en, this message translates to:
+  /// **'This person sent you a friend request. Accept it to message again.'**
+  String get chatRequestReceivedWait;
+
+  /// No description provided for @contactsUnblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get contactsUnblock;
 
   /// No description provided for @chatTypeMessage.
   ///
@@ -966,14 +990,20 @@ abstract class AppLocalizations {
   /// No description provided for @chatPickImage.
   ///
   /// In en, this message translates to:
-  /// **'Photo'**
+  /// **'Photos'**
   String get chatPickImage;
 
   /// No description provided for @chatPickVideo.
   ///
   /// In en, this message translates to:
-  /// **'Video'**
+  /// **'Videos'**
   String get chatPickVideo;
+
+  /// No description provided for @chatPickDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'Docs'**
+  String get chatPickDocs;
 
   /// No description provided for @chatPickAudio.
   ///
@@ -2466,7 +2496,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatGroupAliasHint.
   ///
   /// In en, this message translates to:
-  /// **'Set your display name in this group'**
+  /// **'Shown in this group only. Your username stays the same'**
   String get chatGroupAliasHint;
 
   /// No description provided for @chatGroupAddMemberTitle.
@@ -3039,11 +3069,29 @@ abstract class AppLocalizations {
   /// **'Pin for 30 days'**
   String get chatPin30d;
 
+  /// No description provided for @chatMultiSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get chatMultiSelect;
+
+  /// No description provided for @chatPinLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You can pin up to 3 messages.'**
+  String get chatPinLimit;
+
   /// No description provided for @chatShareContact.
   ///
   /// In en, this message translates to:
   /// **'Share contact'**
   String get chatShareContact;
+
+  /// No description provided for @chatShareConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this contact?'**
+  String get chatShareConfirm;
 
   /// No description provided for @chatContactCard.
   ///
@@ -3092,6 +3140,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Alias cleared'**
   String get chatNicknameCleared;
+
+  /// No description provided for @chatAliasTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Alias can be at most 50 characters'**
+  String get chatAliasTooLong;
+
+  /// No description provided for @chatEventYouAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'You added {names}'**
+  String chatEventYouAdded(String names);
+
+  /// No description provided for @chatEventAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} added {names}'**
+  String chatEventAdded(String actor, String names);
+
+  /// No description provided for @chatEventAddedYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} added you'**
+  String chatEventAddedYou(String actor);
+
+  /// No description provided for @chatEventAddedYouAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} added you, {names}'**
+  String chatEventAddedYouAnd(String actor, String names);
+
+  /// No description provided for @chatEventYouJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'You joined'**
+  String get chatEventYouJoined;
+
+  /// No description provided for @chatEventJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} joined'**
+  String chatEventJoined(String name);
+
+  /// No description provided for @chatEventYouRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'You removed {names}'**
+  String chatEventYouRemoved(String names);
+
+  /// No description provided for @chatEventRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} removed {names}'**
+  String chatEventRemoved(String actor, String names);
+
+  /// No description provided for @chatEventRemovedYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} removed you'**
+  String chatEventRemovedYou(String actor);
+
+  /// No description provided for @chatEventRemovedYouAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} removed you and {names}'**
+  String chatEventRemovedYouAnd(String actor, String names);
+
+  /// No description provided for @chatEventRemovedUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} was removed'**
+  String chatEventRemovedUnknown(String names);
+
+  /// No description provided for @chatEventYouLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'You left'**
+  String get chatEventYouLeft;
+
+  /// No description provided for @chatEventLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} left'**
+  String chatEventLeft(String name);
+
+  /// No description provided for @chatEventYouMadeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'You made {name} an admin'**
+  String chatEventYouMadeAdmin(String name);
+
+  /// No description provided for @chatEventMadeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} made {name} an admin'**
+  String chatEventMadeAdmin(String actor, String name);
+
+  /// No description provided for @chatEventMadeYouAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} made you an admin'**
+  String chatEventMadeYouAdmin(String actor);
+
+  /// No description provided for @chatEventYouAreAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re now an admin'**
+  String get chatEventYouAreAdmin;
+
+  /// No description provided for @chatEventNowAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is now an admin'**
+  String chatEventNowAdmin(String name);
+
+  /// No description provided for @chatEventYouDemoted.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re no longer an admin'**
+  String get chatEventYouDemoted;
+
+  /// No description provided for @chatEventDemoted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is no longer an admin'**
+  String chatEventDemoted(String name);
 
   /// No description provided for @chatSearchDate.
   ///

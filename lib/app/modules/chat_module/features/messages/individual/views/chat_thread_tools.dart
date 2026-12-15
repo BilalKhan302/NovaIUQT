@@ -1,20 +1,22 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:iuqt/app/core/widgets/cached_user_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 
-import 'package:iuqt/app/core/config/app_config.dart';
+import 'package:iuqt/app/core/errors/app_failure.dart';
 import 'package:iuqt/app/core/extensions/context_extensions.dart';
 import 'package:iuqt/app/core/routing/app_routes.dart';
 import 'package:iuqt/app/core/utils/formatters.dart';
 import 'package:iuqt/app/core/theme/app_colors.dart';
 import 'package:iuqt/app/core/theme/tone.dart';
 import 'package:iuqt/app/core/widgets/dismiss_keyboard.dart';
+import 'package:iuqt/app/modules/chat_module/features/conversations/apis/chat_repository.dart';
+import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/chat_feature_models.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/message_models.dart';
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_files.dart';
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
@@ -47,6 +49,12 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
   String? _playingId;
   var _audioLoading = false;
   var _heard = Duration.zero;
+  final _files = <String, String>{};
+  final _busy = <String>{};
+  final _cursors = <_MediaKind, String?>{};
+  final _hasMore = <_MediaKind, bool>{};
+  final _opened = <_MediaKind>{};
+  var _paging = false;
 
   @override
   void initState() {
@@ -82,10 +90,171 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
         .read(chatStoreProvider)
         .conversationMessages(widget.conversationId);
     if (!mounted) return;
+    final links = <HistoryMessage>[];
+    for (final message in messages) {
+      if (message.deleted || message.messageType != 'text') continue;
+      for (final url in _urls(message.content ?? '')) {
+        links.add(
+          HistoryMessage(
+            messageId: '${message.messageId}#$url',
+            conversationId: message.conversationId,
+            senderId: message.senderId,
+            messageType: 'links',
+            status: message.status,
+            content: url,
+            createdAt: message.createdAt,
+            sender: message.sender,
+          ),
+        );
+      }
+    }
     setState(() {
-      _items = messages;
+      _items = [...messages, ...links];
       _loading = false;
     });
+    await _fetch(_tab, reset: true);
+  }
+
+  String? _fileOf(HistoryMessage message) {
+    final path = _files[message.messageId] ?? message.localPath;
+    if (path == null || path.isEmpty || !File(path).existsSync()) return null;
+    return path;
+  }
+
+  Future<void> _fetch(_MediaKind kind, {required bool reset}) async {
+    if (_paging || (!reset && _hasMore[kind] == false)) return;
+    _paging = true;
+    final type = switch (kind) {
+      _MediaKind.image => 'image',
+      _MediaKind.video => 'video',
+      _MediaKind.audio => 'audio',
+      _MediaKind.file => 'document',
+      _MediaKind.link => 'links',
+    };
+    try {
+      final page = await ref.read(chatRepositoryProvider).media(
+        conversationId: widget.conversationId,
+        type: type,
+        limit: 20,
+        cursor: reset ? null : _cursors[kind],
+      );
+      if (!mounted) return;
+      final store = ref.read(chatStoreProvider);
+      final incoming = <HistoryMessage>[];
+      for (final item in page.items) {
+        incoming.add(await _fromGallery(item, store));
+      }
+      setState(() {
+        _items = _merge(_items, incoming);
+        _cursors[kind] = page.nextCursor;
+        _hasMore[kind] = page.hasMore;
+        _opened.add(kind);
+      });
+    } on AppFailure {
+      if (mounted) {
+        setState(() {
+          _hasMore[kind] = false;
+          _opened.add(kind);
+        });
+      }
+    } finally {
+      _paging = false;
+    }
+  }
+
+  Future<HistoryMessage> _fromGallery(GalleryItem item, ChatStore store) async {
+    if (item.messageType == 'links') {
+      final url = item.linkUrl ?? '';
+      return HistoryMessage(
+        messageId: '${item.messageId}#$url',
+        conversationId: widget.conversationId,
+        senderId: item.senderId ?? '',
+        messageType: 'links',
+        status: 'sent',
+        content: url,
+        createdAt: item.createdAt,
+        sender: item.sender,
+      );
+    }
+    final mediaId = item.mediaId;
+    var path = item.localPath;
+    if (mediaId != null && (path == null || !File(path).existsSync())) {
+      path = await store.localPathFor(mediaId);
+    }
+    return HistoryMessage(
+      messageId: item.messageId,
+      conversationId: widget.conversationId,
+      senderId: item.senderId ?? '',
+      messageType: item.messageType,
+      status: 'sent',
+      content: item.filename ?? item.contentPreview,
+      createdAt: item.createdAt,
+      mediaId: mediaId,
+      url: item.url,
+      durationSeconds: item.durationSeconds,
+      localPath: path,
+      sender: item.sender,
+    );
+  }
+
+  List<HistoryMessage> _merge(
+    List<HistoryMessage> current,
+    List<HistoryMessage> incoming,
+  ) {
+    final byId = {for (final item in current) item.messageId: item};
+    for (final item in incoming) {
+      final previous = byId[item.messageId];
+      final previousFile = previous?.localPath;
+      if (previous != null &&
+          previousFile != null &&
+          File(previousFile).existsSync()) {
+        continue;
+      }
+      byId[item.messageId] = item;
+    }
+    final rows = byId.values.toList();
+    rows.sort(
+      (a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
+    );
+    return rows;
+  }
+
+  Future<void> _download(HistoryMessage message) async {
+    final mediaId = message.mediaId;
+    if (mediaId == null || mediaId.isEmpty || _busy.contains(message.messageId)) {
+      return;
+    }
+    setState(() => _busy.add(message.messageId));
+    try {
+      final bytes = await ref.read(chatMediaRepositoryProvider).download(mediaId);
+      final ext = switch (message.messageType) {
+        'image' => '.jpg',
+        'video' => '.mp4',
+        'audio' => '.m4a',
+        _ => '.bin',
+      };
+      final file = await ChatMediaFiles.write(
+        mediaId: mediaId,
+        bytes: bytes,
+        extension: ext,
+      );
+      await ref.read(chatStoreProvider).rememberLocalFile(
+        mediaId: mediaId,
+        localPath: file.path,
+        conversationId: widget.conversationId,
+        messageId: message.messageId,
+        mediaType: message.messageType,
+        remoteUrl: message.url,
+        fileSize: bytes.length,
+        durationSeconds: message.durationSeconds,
+      );
+      if (!mounted) return;
+      setState(() => _files[message.messageId] = file.path);
+    } catch (_) {
+      if (mounted) context.showMessage(context.l10n.errorsUnknown);
+    } finally {
+      if (mounted) setState(() => _busy.remove(message.messageId));
+    }
   }
 
   Future<void> _toggleAudio(HistoryMessage message) async {
@@ -104,8 +273,18 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
       _heard = Duration.zero;
     });
     try {
-      final path = await _audioFile(message);
-      if (!mounted || path == null || _playingId != message.messageId) return;
+      final path = _fileOf(message);
+      if (path == null) {
+        if (mounted) {
+          setState(() {
+            _playingId = null;
+            _audioLoading = false;
+          });
+        }
+        await _download(message);
+        return;
+      }
+      if (!mounted || _playingId != message.messageId) return;
       await _player.setFilePath(path);
       await _player.play();
     } catch (_) {
@@ -115,30 +294,6 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
     }
   }
 
-  Future<String?> _audioFile(HistoryMessage message) async {
-    final local = message.localPath;
-    if (local != null && File(local).existsSync()) return local;
-    final mediaId = message.mediaId;
-    if (mediaId == null || mediaId.isEmpty) return null;
-    final bytes = await ref.read(chatMediaRepositoryProvider).download(mediaId);
-    final file = await ChatMediaFiles.write(
-      mediaId: mediaId,
-      bytes: bytes,
-      extension: '.m4a',
-    );
-    await ref.read(chatStoreProvider).rememberLocalFile(
-      mediaId: mediaId,
-      localPath: file.path,
-      conversationId: message.conversationId,
-      messageId: message.messageId,
-      mediaType: 'audio',
-      remoteUrl: message.url,
-      fileSize: bytes.length,
-      durationSeconds: message.durationSeconds,
-    );
-    return file.path;
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -146,7 +301,8 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
       for (final item in _items)
         if (_kindOf(item.messageType) == _tab) item,
     ];
-    return Scaffold(
+    return LightChrome(
+      child: Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: Column(
         children: [
@@ -167,11 +323,15 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
                           _MediaKind.video => l10n.chatMediaVideos,
                           _MediaKind.audio => l10n.chatMediaAudios,
                           _MediaKind.file => l10n.chatMediaFiles,
+                          _MediaKind.link => l10n.chatGalleryLinks,
                         },
                         selected: _tab == kind,
                         onTap: () {
                           if (kind != _MediaKind.audio) _player.pause();
                           setState(() => _tab = kind);
+                          if (!_opened.contains(kind)) {
+                            _fetch(kind, reset: true);
+                          }
                         },
                       ),
                     ),
@@ -192,7 +352,15 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
                       ),
                     ),
                   )
-                : _tab == _MediaKind.image || _tab == _MediaKind.video
+                : NotificationListener<ScrollNotification>(
+                    onNotification: (notice) {
+                      if (notice.metrics.pixels >=
+                          notice.metrics.maxScrollExtent - 240) {
+                        _fetch(_tab, reset: false);
+                      }
+                      return false;
+                    },
+                    child: _tab == _MediaKind.image || _tab == _MediaKind.video
                 ? GridView.builder(
                     padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -201,8 +369,18 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
                       crossAxisSpacing: 8.w,
                     ),
                     itemCount: shown.length,
-                    itemBuilder: (context, index) =>
-                        _MediaTile(message: shown[index]),
+                    itemBuilder: (context, index) {
+                      final message = shown[index];
+                      final ready = _fileOf(message) != null;
+                      return _MediaTile(
+                        message: message,
+                        filePath: _fileOf(message),
+                        downloading: _busy.contains(message.messageId),
+                        onTap: () => ready
+                            ? _openReady(message)
+                            : _download(message),
+                      );
+                    },
                   )
                 : ListView.separated(
                     padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
@@ -211,27 +389,56 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
                         Divider(height: 1, color: toneLine(context)),
                     itemBuilder: (context, index) {
                       final message = shown[index];
+                      if (_tab == _MediaKind.link) {
+                        final url = message.content ?? '';
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.link, color: AppColors.gradientViolet),
+                          title: Text(
+                            url,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () {
+                            if (url.isEmpty) return;
+                            Clipboard.setData(ClipboardData(text: url));
+                            context.showMessage(l10n.chatCopy, success: true);
+                          },
+                        );
+                      }
                       if (_tab == _MediaKind.audio) {
+                        final ready = _fileOf(message) != null;
                         return _AudioRow(
                           message: message,
                           playing:
                               _playingId == message.messageId &&
                               _player.playing,
                           loading:
-                              _playingId == message.messageId && _audioLoading,
+                              _busy.contains(message.messageId) ||
+                              (_playingId == message.messageId && _audioLoading),
                           heard: _playingId == message.messageId
                               ? _heard
                               : Duration.zero,
                           total: _playingId == message.messageId
                               ? _player.duration
                               : null,
-                          onTap: () => _toggleAudio(message),
+                          needsDownload: !ready,
+                          onTap: () => ready
+                              ? _toggleAudio(message)
+                              : _download(message),
                         );
                       }
+                      final ready = _fileOf(message) != null;
+                      final busy = _busy.contains(message.messageId);
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
+                        onTap: () => ready ? _openReady(message) : _download(message),
                         leading: Icon(
-                          Icons.insert_drive_file_outlined,
+                          busy
+                              ? Icons.downloading
+                              : ready
+                              ? Icons.insert_drive_file_outlined
+                              : Icons.download,
                           color: AppColors.gradientViolet,
                         ),
                         title: Text(
@@ -256,8 +463,23 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
                       );
                     },
                   ),
+                ),
           ),
         ],
+      ),
+    ),
+    );
+  }
+
+  void _openReady(HistoryMessage message) {
+    final path = _fileOf(message);
+    final id = message.mediaId;
+    if (path == null && (id == null || id.isEmpty)) return;
+    context.push(
+      AppRoutes.mediaLocation(
+        id == null || id.isEmpty ? 'local' : id,
+        message.messageType,
+        file: path,
       ),
     );
   }
@@ -319,7 +541,8 @@ class _ChatHistorySearchScreenState
               if ((message.content ?? '').toLowerCase().contains(text))
                 message,
           ];
-    return DismissKeyboard(
+    return LightChrome(
+      child: DismissKeyboard(
       child: Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: Column(
@@ -383,6 +606,7 @@ class _ChatHistorySearchScreenState
         ],
       ),
     ),
+      ),
     );
   }
 }
@@ -481,22 +705,26 @@ class _KindChip extends StatelessWidget {
 }
 
 class _MediaTile extends StatelessWidget {
-  const _MediaTile({required this.message});
+  const _MediaTile({
+    required this.message,
+    required this.onTap,
+    this.filePath,
+    this.downloading = false,
+  });
 
   final HistoryMessage message;
+  final String? filePath;
+  final bool downloading;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final path = message.localPath;
-    final file = path != null && path.isNotEmpty ? File(path) : null;
-    final remote = _photoUrl(message.url);
-    final ImageProvider<Object>? image = file != null && file.existsSync()
+    final file = filePath != null ? File(filePath!) : null;
+    final ImageProvider<Object>? image = file != null && file.existsSync() && message.messageType == 'image'
         ? FileImage(file)
-        : remote == null
-        ? null
-        : cachedUserImage(remote);
+        : null;
     return GestureDetector(
-      onTap: () => _open(context, message),
+      onTap: onTap,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12.r),
         child: ColoredBox(
@@ -504,16 +732,22 @@ class _MediaTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (image != null && message.messageType == 'image')
+              if (downloading)
+                const Center(
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else if (image != null)
                 Image(image: image, fit: BoxFit.cover)
               else
                 Icon(
-                  message.messageType == 'video'
+                  file == null
+                      ? Icons.download
+                      : message.messageType == 'video'
                       ? Icons.videocam_outlined
                       : Icons.image_outlined,
                   color: AppColors.gradientViolet,
                 ),
-              if (message.messageType == 'video')
+              if (message.messageType == 'video' && file != null && !downloading)
                 const Center(
                   child: Icon(
                     Icons.play_circle_fill,
@@ -568,6 +802,7 @@ class _AudioRow extends StatelessWidget {
     required this.heard,
     required this.total,
     required this.onTap,
+    this.needsDownload = false,
   });
 
   final HistoryMessage message;
@@ -576,6 +811,7 @@ class _AudioRow extends StatelessWidget {
   final Duration heard;
   final Duration? total;
   final VoidCallback onTap;
+  final bool needsDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -608,7 +844,11 @@ class _AudioRow extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : Icon(
-                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  needsDownload
+                      ? Icons.download_rounded
+                      : playing
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
                   color: AppColors.gradientViolet,
                 ),
         ),
@@ -668,22 +908,7 @@ String _clock(Duration value) {
   return '$minutes:$seconds';
 }
 
-void _open(BuildContext context, HistoryMessage message) {
-  final id = message.mediaId;
-  if ((id == null || id.isEmpty) &&
-      (message.localPath == null || message.localPath!.isEmpty)) {
-    return;
-  }
-  context.push(
-    AppRoutes.mediaLocation(
-      id == null || id.isEmpty ? 'local' : id,
-      message.messageType,
-      file: message.localPath,
-    ),
-  );
-}
-
-enum _MediaKind { image, video, audio, file }
+enum _MediaKind { image, video, audio, file, link }
 
 _MediaKind? _kindOf(String type) {
   return switch (type) {
@@ -691,13 +916,17 @@ _MediaKind? _kindOf(String type) {
     'video' => _MediaKind.video,
     'audio' => _MediaKind.audio,
     'file' || 'document' => _MediaKind.file,
+    'links' => _MediaKind.link,
     _ => null,
   };
 }
 
-String? _photoUrl(String? path) {
-  if (path == null || path.isEmpty) return null;
-  if (path.startsWith('http://') || path.startsWith('https://')) return path;
-  if (path.startsWith('/')) return '${AppConfig.apiBaseUrl}$path';
-  return null;
+List<String> _urls(String text) {
+  final matches = RegExp(r'https?://[^\s]+').allMatches(text);
+  final seen = <String>{};
+  return [
+    for (final match in matches)
+      if (seen.add(match.group(0)!)) match.group(0)!,
+  ];
 }
+

@@ -82,6 +82,17 @@ class ChatLiveEvents {
       nickname: cleared ? null : nickname,
       clearNickname: cleared,
     );
+    for (final item in changed) {
+      if (item.isGroup) continue;
+      final shown = cleared ? item.participant?.displayName : nickname;
+      await _store.patchConversationSenders(item.conversationId, {
+        event.userId: MessageSender(
+          userId: event.userId,
+          displayName: (shown != null && shown.isNotEmpty) ? shown : null,
+          nickname: cleared ? null : nickname,
+        ),
+      });
+    }
     return [for (final item in changed) item.conversationId];
   }
 

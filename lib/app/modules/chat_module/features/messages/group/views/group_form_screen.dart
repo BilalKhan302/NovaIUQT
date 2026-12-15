@@ -65,8 +65,12 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     _filled = true;
     _name.text = group?.name ?? '';
     _notice.text = group?.description ?? '';
-    final me = ref.read(sessionProvider).value?.profile?.displayName;
-    if (me != null) _alias.text = me;
+    final me = ref.read(sessionProvider).value?.profile?.id;
+    final mine = [
+      for (final member in group?.members ?? const <GroupMember>[])
+        if (me != null && member.userId == me) member,
+    ];
+    _alias.text = mine.isEmpty ? '' : (mine.first.nickname ?? '');
   }
 
   Future<void> _pickPhoto() async {
@@ -146,6 +150,11 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
       context.showMessage(l10n.chatGroupNameRequired);
       return;
     }
+    final alias = _alias.text.trim();
+    if (alias.length > 50) {
+      context.showMessage(l10n.chatAliasTooLong);
+      return;
+    }
     setState(() => _saving = true);
     try {
       String? mediaId = _photoMediaId;
@@ -171,6 +180,14 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
             ref.read(photoPreviewProvider.notifier).clear(id);
           }
           context.showMessage(failureMessage(l10n, failure));
+          return;
+        }
+        final nickFailure = await ref
+            .read(groupInfoProvider(group.id).notifier)
+            .setMyNickname(alias);
+        if (!mounted) return;
+        if (nickFailure != null) {
+          context.showMessage(failureMessage(l10n, nickFailure));
           return;
         }
         await evictUserImage(group.imageUrl);
@@ -200,6 +217,16 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
         }
         return;
       }
+      if (alias.isNotEmpty) {
+        final failure = await ref
+            .read(groupInfoProvider(created.id).notifier)
+            .setMyNickname(alias);
+        if (!mounted) return;
+        if (failure != null) {
+          context.showMessage(failureMessage(l10n, failure));
+        }
+      }
+      if (!mounted) return;
       context.showMessage(l10n.commonDone);
       context.pushReplacement(
         AppRoutes.conversationLocation(
@@ -256,7 +283,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     final image = _photoPath != null
         ? null
         : _remote(group?.imageUrl);
-    return PopScope(
+    return LightChrome(
+      child: PopScope(
       canPop: true,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop || _photoKept) return;
@@ -496,6 +524,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           ),
         ],
       ),
+    ),
     ),
     );
   }

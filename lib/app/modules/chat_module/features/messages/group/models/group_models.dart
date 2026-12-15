@@ -1,5 +1,6 @@
 import 'package:iuqt/app/core/config/app_config.dart';
 import 'package:iuqt/app/core/utils/json_parse.dart';
+import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/message_models.dart';
 
 class GroupMember {
   const GroupMember({
@@ -8,6 +9,7 @@ class GroupMember {
     this.joinedAt,
     this.username,
     this.displayName,
+    this.nickname,
     this.profileImage,
     this.online = false,
     this.lastSeenAt,
@@ -18,6 +20,7 @@ class GroupMember {
   final DateTime? joinedAt;
   final String? username;
   final String? displayName;
+  final String? nickname;
   final String? profileImage;
   final bool online;
   final DateTime? lastSeenAt;
@@ -28,6 +31,7 @@ class GroupMember {
   }
 
   String get label {
+    if (nickname != null && nickname!.isNotEmpty) return nickname!;
     if (displayName != null && displayName!.isNotEmpty) return displayName!;
     if (username != null && username!.isNotEmpty) return username!;
     return userId;
@@ -41,6 +45,7 @@ class GroupMember {
       joinedAt: joinedAt ?? previous.joinedAt,
       username: _kept(username, previous.username),
       displayName: _kept(displayName, previous.displayName),
+      nickname: (nickname != null && nickname!.isNotEmpty) ? nickname : null,
       profileImage: _kept(profileImage, previous.profileImage),
       online: online || previous.online,
       lastSeenAt: lastSeenAt ?? previous.lastSeenAt,
@@ -65,6 +70,7 @@ class GroupMember {
       joinedAt: jsonDate(json['joined_at']),
       username: field('username'),
       displayName: field('display_name'),
+      nickname: field('nickname') ?? field('alias'),
       profileImage: field('profile_image'),
       online: jsonBool(json['online']) ?? jsonBool(user?['online']) ?? false,
       lastSeenAt: jsonDate(json['last_seen_at']) ?? jsonDate(user?['last_seen_at']),
@@ -77,6 +83,7 @@ class GroupMember {
     'joined_at': joinedAt?.toUtc().toIso8601String(),
     'username': username,
     'display_name': displayName,
+    'nickname': nickname,
     'profile_image': profileImage,
     'online': online,
     'last_seen_at': lastSeenAt?.toUtc().toIso8601String(),
@@ -198,6 +205,23 @@ String? _kept(String? next, String? previous) {
   if (next != null && next.isNotEmpty) return next;
   if (previous != null && previous.isNotEmpty) return previous;
   return next;
+}
+
+/// Name this member should show inside the group.
+///
+/// An empty nickname is a clear, so the previous alias is not kept.
+MessageSender senderFromMember(GroupMember member, [MessageSender? current]) {
+  final base = current ?? MessageSender(userId: member.userId);
+  final nick = member.nickname;
+  final cleared = nick == null || nick.isEmpty;
+  final shown = member.label == member.userId ? null : member.label;
+  return base.copyWith(
+    username: member.username,
+    displayName: shown,
+    nickname: cleared ? null : nick,
+    clearNickname: cleared,
+    profileImage: member.profileImage,
+  );
 }
 
 class CreateGroupRequest {

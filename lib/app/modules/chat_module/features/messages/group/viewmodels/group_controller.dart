@@ -7,6 +7,9 @@ import 'package:iuqt/app/modules/chat_module/features/auth/session/viewmodels/se
 import 'package:iuqt/app/modules/chat_module/features/conversations/models/conversation_models.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/viewmodels/conversation_list_controller.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
+import 'package:iuqt/app/modules/chat_module/shared/models/ws_events.dart';
+import 'package:iuqt/app/modules/chat_module/shared/services/chat_socket_service.dart';
+import '../group_event.dart';
 import '../apis/group_repository.dart';
 import '../models/group_models.dart';
 
@@ -79,11 +82,19 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
 
   @override
   Future<GroupResponse> build() async {
+    final subscription = ref.read(chatSocketControllerProvider).events.listen((event) {
+      if (event is! GroupChangedEvent) return;
+      final group = event.group;
+      if (group == null || group.id != conversationId) return;
+      unawaited(_applyLive(group));
+    });
+    ref.onDispose(subscription.cancel);
     final store = ref.read(chatStoreProvider);
     final cached = await store.group(conversationId);
     if (cached != null) {
       final named = cached.mergeProfiles(await _knownMembers());
       if (named.membersNamed) {
+        GroupNames.remember(conversationId, named.members);
         unawaited(_refresh());
         return named;
       }
@@ -95,6 +106,7 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
     final group = await ref.read(groupRepositoryProvider).get(conversationId);
     await ref.read(chatStoreProvider).saveGroup(group);
     await _syncConversation(group);
+    GroupNames.remember(conversationId, group.members);
     return group;
   }
 
@@ -102,6 +114,7 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
     try {
       final group = await _fetch();
       final named = group.mergeProfiles(await _knownMembers());
+      GroupNames.remember(conversationId, named.members);
       if (ref.mounted) state = AsyncData(named);
     } catch (_) {}
   }
@@ -179,6 +192,15 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
     );
   }
 
+  /// My name inside this group. Empty string clears it. Everyone in the group sees it.
+  Future<AppFailure?> setMyNickname(String nickname) {
+    return _run(
+      () => ref
+          .read(groupRepositoryProvider)
+          .setNickname(conversationId, nickname.trim()),
+    );
+  }
+
   Future<AppFailure?> addMembers(List<String> memberIds) {
     return _run(
       () => ref
@@ -216,6 +238,7 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
       final group = await action();
       await ref.read(chatStoreProvider).saveGroup(group);
       await _syncConversation(group);
+      GroupNames.remember(conversationId, group.members);
       if (ref.mounted) state = AsyncData(group);
       return null;
     } on AppFailure catch (failure) {
@@ -223,9 +246,28 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
     }
   }
 
+  Future<void> _applyLive(GroupResponse group) async {
+    await ref.read(chatStoreProvider).saveGroup(group);
+    await _syncConversation(group);
+    if (!ref.mounted) return;
+    final previous = state.value;
+    final named = previous == null ? group : group.mergeProfiles(previous);
+    GroupNames.remember(conversationId, named.members);
+    state = AsyncData(named);
+  }
+
   Future<void> _syncConversation(GroupResponse group) async {
     final store = ref.read(chatStoreProvider);
     final existing = await store.conversation(group.id);
+    LastMessagePreview? last = existing?.lastMessage;
+    if (last != null) {
+      final preview = last;
+      for (final member in group.members) {
+        if (member.userId != preview.senderId) continue;
+        last = preview.copyWith(sender: senderFromMember(member, preview.sender));
+        break;
+      }
+    }
     final imageUrl = group.imageUrl != null && group.imageUrl!.isNotEmpty
         ? group.imageUrl
         : (group.imageMediaId != null && group.imageMediaId!.isNotEmpty
@@ -240,6 +282,7 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
           membersCount: group.members.length,
           myRole: group.myRole,
           canMessage: group.canMessage,
+          lastMessage: last,
         ) ??
         ConversationSummary(
           conversationId: group.id,

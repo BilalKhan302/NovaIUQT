@@ -9,9 +9,13 @@ import 'package:iuqt/app/core/utils/json_parse.dart';
 import 'package:iuqt/app/modules/chat_module/features/auth/session/viewmodels/session_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/contacts/apis/contact_repositories.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/apis/chat_repository.dart';
+import 'package:iuqt/app/modules/chat_module/features/conversations/models/conversation_models.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/viewmodels/conversation_list_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/chat_feature_models.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/message_models.dart';
+import 'package:iuqt/app/modules/chat_module/features/messages/group/group_event.dart';
+import 'package:iuqt/app/modules/chat_module/features/messages/group/models/group_models.dart';
+import 'package:iuqt/app/modules/chat_module/features/messages/group/viewmodels/group_controller.dart';
 import 'package:iuqt/app/modules/chat_module/shared/chat_debug_log.dart';
 import 'package:iuqt/app/modules/chat_module/shared/chat_limits.dart';
 import 'package:iuqt/app/modules/chat_module/shared/models/chat_message_item.dart';
@@ -21,6 +25,22 @@ import 'package:iuqt/app/modules/chat_module/shared/services/chat_live_events.da
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_sync.dart';
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
+
+bool privateCanMessage({
+  required String relation,
+  required bool? serverAllowed,
+  required bool current,
+}) {
+  return switch (relation) {
+    'friends' => serverAllowed ?? true,
+    'blocked' ||
+    'blocked_by' ||
+    'none' ||
+    'request_sent' ||
+    'request_received' => false,
+    _ => serverAllowed ?? current,
+  };
+}
 
 class ThreadState {
   const ThreadState({
@@ -40,6 +60,7 @@ class ThreadState {
     this.hasMoreAfter = false,
     this.afterCursor,
     this.peerRelation = '',
+    this.peerRequestId,
   });
 
   final List<ChatMessageItem> messages;
@@ -60,6 +81,7 @@ class ThreadState {
 
   /// friends, none, blocked (I blocked them), blocked_by (they blocked me).
   final String peerRelation;
+  final String? peerRequestId;
 
   ThreadState copyWith({
     List<ChatMessageItem>? messages,
@@ -81,6 +103,8 @@ class ThreadState {
     String? afterCursor,
     bool clearHighlight = false,
     String? peerRelation,
+    String? peerRequestId,
+    bool clearRequest = false,
   }) {
     return ThreadState(
       messages: messages ?? this.messages,
@@ -99,6 +123,7 @@ class ThreadState {
       hasMoreAfter: hasMoreAfter ?? this.hasMoreAfter,
       afterCursor: afterCursor ?? this.afterCursor,
       peerRelation: peerRelation ?? this.peerRelation,
+      peerRequestId: clearRequest ? null : (peerRequestId ?? this.peerRequestId),
     );
   }
 }
@@ -145,9 +170,17 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       if (items == null) return;
       for (final item in items) {
         if (item.conversationId != conversationId) continue;
-        if (item.canMessage == current.canMessage) return;
-        state = AsyncData(current.copyWith(canMessage: item.canMessage));
-        if (!item.canMessage) unawaited(_loadRelation(current.peerUserId));
+        final allow = privateCanMessage(
+          relation: current.peerRelation,
+          serverAllowed: item.canMessage,
+          current: current.canMessage,
+        );
+        if (item.canMessage && !allow) {
+          unawaited(_loadRelation(current.peerUserId));
+        }
+        if (allow == current.canMessage) return;
+        state = AsyncData(current.copyWith(canMessage: allow));
+        if (!allow) unawaited(_loadRelation(current.peerUserId));
         return;
       }
     });
@@ -238,6 +271,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       peerOnline: current.peerOnline,
       lastSeenAt: current.lastSeenAt,
       peerRelation: current.peerRelation,
+      peerRequestId: current.peerRequestId,
     );
     if (!ref.mounted) return;
     final latest = state.value;
@@ -531,6 +565,39 @@ class ThreadController extends AsyncNotifier<ThreadState> {
   }
 
   Future<AppFailure?> pinFor(String messageId, String duration) async {
+    final current = state.value;
+    if (current == null) return null;
+    final active = [for (final pin in current.pins) if (pin.active) pin];
+    if (active.length >= 3 && active.every((pin) => pin.messageId != messageId)) {
+      return const AppFailure(
+        code: FailureCode.validation,
+        serverMessage: 'pin_limit',
+      );
+    }
+    final kept = current.messages.where((item) => item.id == messageId);
+    final source = kept.isEmpty ? null : kept.first;
+    final now = DateTime.now().toUtc();
+    final extra = switch (duration) {
+      '7d' => const Duration(days: 7),
+      '30d' => const Duration(days: 30),
+      _ => const Duration(hours: 24),
+    };
+    state = AsyncData(
+      current.copyWith(
+        pins: [
+          PinnedMessage(
+            messageId: messageId,
+            pinnedAt: now,
+            expiresAt: now.add(extra),
+            messageType: source?.messageType ?? 'text',
+            content: source?.content ?? '',
+            deleted: source?.deleted ?? false,
+          ),
+          for (final pin in active)
+            if (pin.messageId != messageId) pin,
+        ],
+      ),
+    );
     try {
       final change = await ref.read(chatRepositoryProvider).pinMessage(
         conversationId: conversationId,
@@ -540,11 +607,25 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       await _applyPins(change.pinnedMessages);
       return null;
     } on AppFailure catch (failure) {
+      final latest = state.value;
+      if (ref.mounted && latest != null) {
+        state = AsyncData(latest.copyWith(pins: current.pins));
+      }
       return failure;
     }
   }
 
   Future<AppFailure?> unpin(String messageId) async {
+    final current = state.value;
+    if (current == null) return null;
+    state = AsyncData(
+      current.copyWith(
+        pins: [
+          for (final pin in current.pins)
+            if (pin.messageId != messageId) pin,
+        ],
+      ),
+    );
     try {
       final change = await ref.read(chatRepositoryProvider).unpinMessage(
         conversationId: conversationId,
@@ -553,6 +634,10 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       await _applyPins(change.pinnedMessages);
       return null;
     } on AppFailure catch (failure) {
+      final latest = state.value;
+      if (ref.mounted && latest != null) {
+        state = AsyncData(latest.copyWith(pins: current.pins));
+      }
       return failure;
     }
   }
@@ -635,6 +720,12 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       ]);
       return failure;
     }
+  }
+
+  void showHighlight(String messageId) {
+    final current = state.value;
+    if (current == null || messageId.isEmpty) return;
+    state = AsyncData(current.copyWith(highlightId: messageId));
   }
 
   Future<AppFailure?> openAround(String messageId) async {
@@ -840,7 +931,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
         uploadProgress: 100,
       );
       final socket = ref.read(chatSocketControllerProvider);
-      if (socket.isConnected) {
+      if (socket.isConnected && type != 'document') {
         switch (type) {
           case 'image':
             socket.sendImage(
@@ -854,15 +945,17 @@ class ThreadController extends AsyncNotifier<ThreadState> {
               uploaded.mediaId,
               replyToMessageId: replyToId,
             );
-          default:
+          case 'audio':
             socket.sendAudio(
               conversationId,
               uploaded.mediaId,
               durationSeconds,
               replyToMessageId: replyToId,
             );
+          default:
+            break;
         }
-        return null;
+        if (type == 'image' || type == 'video' || type == 'audio') return null;
       }
       final sent = await ref
           .read(chatRepositoryProvider)
@@ -1061,6 +1154,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
           hasMoreAfter: current.hasMoreAfter,
           afterCursor: current.afterCursor,
           peerRelation: current.peerRelation,
+          peerRequestId: current.peerRequestId,
         );
         if (!ref.mounted || paging != _paging) return;
         state = AsyncData(window);
@@ -1128,6 +1222,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     bool hasMoreAfter = false,
     String? afterCursor,
     String peerRelation = '',
+    String? peerRequestId,
   }) async {
     final store = ref.read(chatStoreProvider);
     final latest = await store.latestMessages(
@@ -1152,6 +1247,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       hasMoreAfter: hasMoreAfter,
       afterCursor: afterCursor,
       peerRelation: peerRelation,
+      peerRequestId: peerRequestId,
     );
   }
 
@@ -1207,6 +1303,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     bool hasMoreAfter = false,
     String? afterCursor,
     String peerRelation = '',
+    String? peerRequestId,
   }) {
     return ThreadState(
       messages: _sorted([
@@ -1225,6 +1322,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       hasMoreAfter: hasMoreAfter,
       afterCursor: afterCursor,
       peerRelation: peerRelation,
+      peerRequestId: peerRequestId,
     );
   }
 
@@ -1276,31 +1374,56 @@ class ThreadController extends AsyncNotifier<ThreadState> {
         if (current != null) {
           state = AsyncData(current.copyWith(closed: true, messages: const []));
         }
-      case FriendLiveEvent(:final data):
+      case FriendLiveEvent(:final type, :final data):
         final current = state.value;
         final peer = jsonString(data['user_id']);
         final allowed = jsonBool(data['can_message']);
-        final relation = jsonString(data['status']);
+        var relation = jsonString(data['status']);
         if (current == null || current.isGroup) break;
         if (current.peerUserId != null && peer != null && current.peerUserId != peer) {
           break;
         }
-        if (allowed == null && relation == null) break;
-        final locked = relation == 'blocked' ||
-            relation == 'blocked_by' ||
-            relation == 'none';
+        relation = switch (type) {
+          'friend.unblocked' || 'friend.removed' || 'friend.request_rejected' || 'friend.request_cancelled'
+              when relation == null || relation == 'friends' => 'none',
+          'friend.request_accepted' when relation == null => 'friends',
+          'friend.request_received' when relation == null => 'request_received',
+          'friend.request_sent' when relation == null => 'request_sent',
+          _ => relation,
+        };
+        if (relation == null && allowed == null) {
+          unawaited(_loadRelation(current.peerUserId ?? peer));
+          break;
+        }
         state = AsyncData(
           current.copyWith(
-            canMessage: locked ? false : (allowed ?? current.canMessage),
+            canMessage: privateCanMessage(
+              relation: relation ?? current.peerRelation,
+              serverAllowed: allowed,
+              current: current.canMessage,
+            ),
             peerRelation: relation ?? current.peerRelation,
+            peerRequestId: jsonString(data['request_id']),
           ),
         );
-      case GroupChangedEvent(:final group)
-          when group != null && group.id == conversationId:
-        final current = state.value;
-        if (current != null) {
-          state = AsyncData(current.copyWith(canMessage: group.canMessage));
+      case GroupChangedEvent()
+          when event.group != null && event.group!.id == conversationId:
+        final previous =
+            GroupNames.membersOf(conversationId) ??
+            ref.read(groupInfoProvider(conversationId)).value?.members;
+        final me = ref.read(sessionProvider).value?.profile?.id;
+        final notices = buildGroupEvents(
+          event: event,
+          previous: previous,
+          myId: me,
+        );
+        GroupNames.remember(conversationId, event.group!.members);
+        applyMemberNames(event.group!);
+        for (final notice in notices) {
+          unawaited(_keepNotice(notice));
         }
+      case ContactNicknameUpdatedEvent(:final userId, :final nickname):
+        applyPrivateAlias(userId, nickname);
       case UserProfileUpdatedEvent(
         :final userId,
         :final username,
@@ -1467,10 +1590,91 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     );
   }
 
+  Future<void> _keepNotice(ChatMessageItem item) async {
+    final current = state.value;
+    if (current != null && current.messages.any((message) => message.id == item.id)) {
+      return;
+    }
+    await ref.read(chatStoreProvider).saveMessages([item.toHistory()]);
+    final latest = state.value;
+    if (latest == null || latest.messages.any((message) => message.id == item.id)) {
+      return;
+    }
+    state = AsyncData(
+      latest.copyWith(messages: _sorted([...latest.messages, item])),
+    );
+  }
+
+  void applyMemberNames(GroupResponse group) {
+    if (group.id != conversationId) return;
+    final current = state.value;
+    if (current == null) return;
+    final byId = {for (final member in group.members) member.userId: member};
+    state = AsyncData(
+      current.copyWith(
+        canMessage: group.canMessage,
+        messages: [
+          for (final item in current.messages)
+            if (byId[item.senderId] != null)
+              item.copyWith(sender: senderFromMember(byId[item.senderId]!, item.sender))
+            else
+              item,
+        ],
+      ),
+    );
+  }
+
+  void applyPrivateAlias(String userId, String? nickname) {
+    final current = state.value;
+    if (current == null || current.isGroup || userId.isEmpty) return;
+    if (current.peerUserId != null && current.peerUserId != userId) return;
+    final raw = nickname?.trim() ?? '';
+    final cleared = raw.isEmpty;
+    final real = _openParticipant()?.displayName;
+    final shown = cleared ? real : raw;
+    state = AsyncData(
+      current.copyWith(
+        messages: [
+          for (final item in current.messages)
+            if (item.senderId == userId && item.sender != null)
+              item.copyWith(
+                sender: item.sender!.copyWith(
+                  displayName: (shown != null && shown.isNotEmpty) ? shown : null,
+                  nickname: cleared ? null : raw,
+                  clearNickname: cleared,
+                ),
+              )
+            else
+              item,
+        ],
+      ),
+    );
+  }
+
+  ChatMessageItem _withPrivateAlias(ChatMessageItem message) {
+    final current = state.value;
+    if (current == null || current.isGroup || message.sender == null) return message;
+    if (message.senderId != current.peerUserId) return message;
+    final nick = _openParticipant()?.nickname;
+    if (nick == null || nick.isEmpty) return message;
+    return message.copyWith(
+      sender: message.sender!.copyWith(displayName: nick, nickname: nick),
+    );
+  }
+
+  ConversationParticipant? _openParticipant() {
+    final items = ref.read(conversationListProvider).value?.items;
+    if (items == null) return null;
+    for (final item in items) {
+      if (item.conversationId == conversationId) return item.participant;
+    }
+    return null;
+  }
+
   Future<void> _acceptMatching(ChatMessageItem message) async {
     final current = state.value;
     final local = _matchingLocal(current?.messages ?? const [], message);
-    final persisted = _carryLocal(message, local);
+    final persisted = _withPrivateAlias(_carryLocal(message, local));
     await ref.read(chatStoreProvider).saveMessages([persisted.toHistory()]);
     ref
         .read(conversationListProvider.notifier)
@@ -1564,6 +1768,27 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     );
   }
 
+  void applyRelation(
+    String relation, {
+    required bool canMessage,
+    String? requestId,
+  }) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        peerRelation: relation,
+        canMessage: canMessage,
+        peerRequestId: requestId,
+        clearRequest: requestId == null,
+      ),
+    );
+  }
+
+  Future<void> refreshRelation() {
+    return _loadRelation(state.value?.peerUserId);
+  }
+
   Future<void> _loadRelation(String? peerId) async {
     if (peerId == null || peerId.isEmpty) return;
     try {
@@ -1572,13 +1797,16 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       if (!ref.mounted || current == null || current.isGroup) return;
       if (current.peerUserId != null && current.peerUserId != peerId) return;
       final relation = status.status;
-      final locked = relation == 'blocked' ||
-          relation == 'blocked_by' ||
-          relation == 'none';
       state = AsyncData(
         current.copyWith(
           peerRelation: relation,
-          canMessage: locked ? false : current.canMessage,
+          canMessage: privateCanMessage(
+            relation: relation,
+            serverAllowed: null,
+            current: current.canMessage,
+          ),
+          peerRequestId: status.requestId,
+          clearRequest: status.requestId == null,
         ),
       );
     } catch (_) {}
@@ -1593,7 +1821,9 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     final ids = [
       for (final message in messages)
         if (!message.isLocal &&
+            message.messageType != 'system' &&
             !message.id.startsWith('call-') &&
+            !message.id.startsWith('event-') &&
             message.senderId != me &&
             message.id.isNotEmpty)
           message.id,

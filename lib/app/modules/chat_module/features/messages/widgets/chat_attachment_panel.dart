@@ -15,19 +15,22 @@ class ChatAttachmentPanel extends StatelessWidget {
       (Icons.photo_outlined, l10n.chatPickImage, 'image'),
       (Icons.photo_camera_outlined, l10n.chatPickCamera, 'camera'),
       (Icons.videocam_outlined, l10n.chatPickVideo, 'video'),
+      (Icons.description_outlined, l10n.chatPickDocs, 'document'),
       (Icons.audio_file_outlined, l10n.chatPickAudio, 'audio'),
       (Icons.person_outline, l10n.chatShareContact, 'contact'),
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      padding: EdgeInsets.fromLTRB(12.w, 4.h, 12.w, 8.h),
+      child: Wrap(
         children: [
           for (final item in items)
-            _AttachmentButton(
-              icon: item.$1,
-              label: item.$2,
-              onTap: () => onPick(item.$3),
+            SizedBox(
+              width: (1.sw - 24.w) / 3,
+              child: _AttachmentButton(
+                icon: item.$1,
+                label: item.$2,
+                onTap: () => onPick(item.$3),
+              ),
             ),
         ],
       ),
@@ -53,7 +56,7 @@ class _AttachmentButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
-        width: 64.w,
+        width: double.infinity,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

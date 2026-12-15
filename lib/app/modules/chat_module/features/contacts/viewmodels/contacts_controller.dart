@@ -65,6 +65,10 @@ class ContactsController extends AsyncNotifier<ContactsState> {
       unawaited(refreshRequests());
     });
     final live = socket.events.listen((event) {
+      if (event is ContactNicknameUpdatedEvent) {
+        applyNickname(event.userId, event.nickname);
+        return;
+      }
       if (event is FriendLiveEvent ||
           (event is UnknownWsEvent && event.type.startsWith('friend'))) {
         unawaited(refreshRequests(force: true));
@@ -83,6 +87,25 @@ class ContactsController extends AsyncNotifier<ContactsState> {
     if (current.sent.any((entry) => entry.id == item.id)) return;
     state = AsyncData(
       current.copyWith(sent: [item, ...current.sent], clearFailure: true),
+    );
+  }
+
+  /// Private alias. Only this account sees it. Empty clears it.
+  void applyNickname(String userId, String? nickname) {
+    final current = state.value;
+    if (current == null || userId.isEmpty) return;
+    final raw = nickname?.trim() ?? '';
+    final cleared = raw.isEmpty;
+    state = AsyncData(
+      current.copyWith(
+        friends: [
+          for (final friend in current.friends)
+            if (friend.id == userId)
+              friend.copyWith(nickname: cleared ? null : raw, clearNickname: cleared)
+            else
+              friend,
+        ],
+      ),
     );
   }
 
@@ -132,6 +155,11 @@ class ContactsController extends AsyncNotifier<ContactsState> {
     final friends = await repository.list(limit: 200, offset: offset);
     final received = await repository.received();
     final sent = await repository.sent();
+    FriendRelationCache.rememberFriends(friends.items.map((item) => item.id));
+    FriendRelationCache.rememberSent(sent.items.map((item) => item.receiverId));
+    FriendRelationCache.rememberReceived([
+      for (final item in received.items) (userId: item.senderId, requestId: item.id),
+    ]);
     return ContactsState(
       friends: [...?existing, ...friends.items],
       friendTotal: friends.total,
@@ -340,6 +368,7 @@ class UserSearchController extends Notifier<UserSearchState> {
           .read(userRepositoryProvider)
           .searchByUsername(username.trim().toLowerCase());
       final status = await ref.read(friendRepositoryProvider).status(user.id);
+      FriendRelationCache.save(status);
       if (!ref.mounted) return;
       state = UserSearchState(user: user, status: status);
     } on AppFailure catch (failure) {
@@ -361,6 +390,7 @@ class UserSearchController extends Notifier<UserSearchState> {
             phoneNumber: phoneNumber.trim(),
           );
       final status = await ref.read(friendRepositoryProvider).status(user.id);
+      FriendRelationCache.save(status);
       if (!ref.mounted) return;
       state = UserSearchState(user: user, status: status);
     } on AppFailure catch (failure) {

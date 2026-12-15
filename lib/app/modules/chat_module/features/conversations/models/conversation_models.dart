@@ -105,13 +105,14 @@ class LastMessagePreview {
     bool? edited,
     bool? deleted,
     bool clearContent = false,
+    MessageSender? sender,
   }) {
     return LastMessagePreview(
       messageId: messageId,
       content: clearContent ? '' : (content ?? this.content),
       messageType: messageType,
       senderId: senderId,
-      sender: sender,
+      sender: sender ?? this.sender,
       createdAt: createdAt,
       mediaId: mediaId,
       durationSeconds: durationSeconds,

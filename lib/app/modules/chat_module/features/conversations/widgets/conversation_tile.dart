@@ -21,6 +21,7 @@ import '../models/conversation_models.dart';
 import '../viewmodels/conversation_list_controller.dart';
 import '../viewmodels/photo_preview.dart';
 import '../../calling/models/call_log.dart';
+import '../../messages/group/group_event.dart';
 import 'chat_list_style.dart';
 
 class ChatSwipeLock {
@@ -83,6 +84,7 @@ class ConversationTile extends ConsumerWidget {
           ? l10n.chatPreviewContactNamed(preview!.content!)
           : l10n.chatPreviewContact,
       'call' => callLogPreview(l10n, preview?.content, preview?.durationSeconds),
+      'system' => groupEventLabel(l10n, preview?.content ?? ''),
       _ => preview?.content ?? '',
     };
     final body = preview?.edited == true && preview?.deleted != true

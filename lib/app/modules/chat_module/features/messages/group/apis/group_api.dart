@@ -40,6 +40,14 @@ class GroupApi {
     return GroupResponse.fromJson(response.data ?? {});
   }
 
+  Future<GroupResponse> setNickname(String conversationId, String nickname) async {
+    final response = await _dio.put<Map<String, dynamic>>(
+      ApiPaths.groupNickname(conversationId),
+      data: {'nickname': nickname.trim()},
+    );
+    return GroupResponse.fromJson(response.data ?? {});
+  }
+
   Future<GroupResponse> addMembers(
     String conversationId,
     AddMembersRequest request,

@@ -27,6 +27,7 @@ import '../../modules/chat_module/features/messages/individual/views/chat_media_
 import '../../shared/widgets/home_shell.dart';
 import '../../shared/widgets/video_tab_screen.dart';
 import '../../shared/widgets/not_found_screen.dart';
+import '../theme/tone.dart';
 import 'app_routes.dart';
 import 'route_guards.dart';
 
@@ -110,22 +111,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.contacts,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const ContactsScreen(),
+        builder: (context, state) => const LightChrome(child: ContactsScreen()),
       ),
       GoRoute(
         path: AppRoutes.personalInfo,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const PersonalInformationScreen(),
+        builder: (context, state) =>
+            const LightChrome(child: PersonalInformationScreen()),
       ),
       GoRoute(
         path: AppRoutes.settings,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const SettingsScreen(),
+        builder: (context, state) => const LightChrome(child: SettingsScreen()),
       ),
       GoRoute(
         path: AppRoutes.profileEdit,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const ProfileEditScreen(),
+        builder: (context, state) =>
+            const LightChrome(child: ProfileEditScreen()),
       ),
       GoRoute(
         path: AppRoutes.mediaViewer,
@@ -150,50 +153,58 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.groupInfo,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => GroupInfoScreen(
-          conversationId: state.pathParameters['conversationId'] ?? '',
+        builder: (context, state) => LightChrome(
+          child: GroupInfoScreen(
+            conversationId: state.pathParameters['conversationId'] ?? '',
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.scan,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const QrScanScreen(),
+        builder: (context, state) => const LightChrome(child: QrScanScreen()),
       ),
       GoRoute(
         path: AppRoutes.scanResult,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            QrResultScreen(payload: state.uri.queryParameters['code'] ?? ''),
+        builder: (context, state) => LightChrome(
+          child: QrResultScreen(payload: state.uri.queryParameters['code'] ?? ''),
+        ),
       ),
       GoRoute(
         path: AppRoutes.qrCode,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => QrCodeScreen(
-          payload: state.uri.queryParameters['payload'] ?? '',
-          title: state.uri.queryParameters['title'] ?? '',
-          subtitle: state.uri.queryParameters['subtitle'] ?? '',
-          imageUrl: state.uri.queryParameters['image'] ?? '',
+        builder: (context, state) => LightChrome(
+          child: QrCodeScreen(
+            payload: state.uri.queryParameters['payload'] ?? '',
+            title: state.uri.queryParameters['title'] ?? '',
+            subtitle: state.uri.queryParameters['subtitle'] ?? '',
+            imageUrl: state.uri.queryParameters['image'] ?? '',
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.newFriends,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const NewFriendsScreen(),
+        builder: (context, state) => const LightChrome(child: NewFriendsScreen()),
       ),
       GoRoute(
         path: AppRoutes.friendRequests,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const FriendRequestsScreen(),
+        builder: (context, state) =>
+            const LightChrome(child: FriendRequestsScreen()),
       ),
       GoRoute(
         path: AppRoutes.friendInfo,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => FriendInfoScreen(
-          userId: state.uri.queryParameters['id'] ?? '',
-          title: state.uri.queryParameters['title'] ?? '',
-          username: state.uri.queryParameters['username'],
-          imageUrl: state.uri.queryParameters['image'],
-          knownFriend: state.uri.queryParameters['friend'] == '1',
+        builder: (context, state) => LightChrome(
+          child: FriendInfoScreen(
+            userId: state.uri.queryParameters['id'] ?? '',
+            title: state.uri.queryParameters['title'] ?? '',
+            username: state.uri.queryParameters['username'],
+            imageUrl: state.uri.queryParameters['image'],
+            knownFriend: state.uri.queryParameters['friend'] == '1',
+          ),
         ),
       ),
       GoRoute(

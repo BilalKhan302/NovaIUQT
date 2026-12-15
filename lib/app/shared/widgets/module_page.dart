@@ -30,7 +30,8 @@ class ModulePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom + 12.h;
-    return Scaffold(
+    return LightChrome(
+      child: Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       resizeToAvoidBottomInset: false,
       body: Column(
@@ -90,6 +91,7 @@ class ModulePage extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

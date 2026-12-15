@@ -91,7 +91,8 @@ class _ChatAddMembersScreenState extends ConsumerState<ChatAddMembersScreen> {
           friend,
     ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
     final top = MediaQuery.viewPaddingOf(context).top;
-    return DismissKeyboard(
+    return LightChrome(
+      child: DismissKeyboard(
       child: Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: Column(
@@ -379,6 +380,7 @@ class _ChatAddMembersScreenState extends ConsumerState<ChatAddMembersScreen> {
         ],
       ),
     ),
+      ),
     );
   }
 }

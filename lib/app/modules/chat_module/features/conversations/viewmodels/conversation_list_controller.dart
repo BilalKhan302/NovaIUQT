@@ -12,6 +12,8 @@ import '../../../shared/services/chat_live_events.dart';
 import '../../../shared/services/chat_store.dart';
 import '../../../shared/services/chat_sync.dart';
 import '../../../shared/models/chat_message_item.dart';
+import '../../contacts/viewmodels/contacts_controller.dart';
+import '../../messages/group/group_event.dart';
 import '../../messages/group/models/group_models.dart';
 import '../../messages/individual/models/chat_feature_models.dart';
 import '../../messages/individual/models/message_models.dart';
@@ -461,6 +463,29 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     replaceSummary(summary);
   }
 
+  void _showPrivateAlias(String userId, String? nickname) {
+    final current = state.value;
+    if (current == null || userId.isEmpty) return;
+    final raw = nickname?.trim() ?? '';
+    final cleared = raw.isEmpty;
+    state = AsyncData(
+      current.copyWith(
+        items: [
+          for (final item in current.items)
+            if (item.participant?.userId == userId)
+              item.copyWith(
+                participant: item.participant!.copyWith(
+                  nickname: cleared ? null : raw,
+                  clearNickname: cleared,
+                ),
+              )
+            else
+              item,
+        ],
+      ),
+    );
+  }
+
   Future<void> _afterProfiles(Future<List<String>> write) async {
     await write;
     if (!ref.mounted) return;
@@ -494,8 +519,18 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     );
   }
 
-  Future<void> _applyGroup(GroupResponse group) async {
+  Future<void> _applyGroup(GroupChangedEvent event) async {
+    final group = event.group;
+    if (group == null) return;
     final store = ref.read(chatStoreProvider);
+    final previous = await store.group(group.id);
+    final me = ref.read(sessionProvider).value?.profile?.id;
+    final notices = buildGroupEvents(
+      event: event,
+      previous: previous?.members,
+      myId: me,
+    );
+    GroupNames.remember(group.id, group.members);
     await store.saveGroup(group);
     final existing = await store.conversation(group.id);
     if (!ref.mounted) return;
@@ -512,16 +547,38 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
       membersCount: group.members.length,
       myRole: group.myRole,
       canMessage: group.canMessage,
+      lastMessage: _namedPreview(existing.lastMessage, group),
     );
     await store.saveConversations([summary]);
+    await store.patchConversationSenders(group.id, {
+      for (final member in group.members) member.userId: senderFromMember(member),
+    });
+    if (notices.isNotEmpty) {
+      await store.saveMessages([for (final item in notices) item.toHistory()]);
+    }
     if (!ref.mounted) return;
-    replaceSummary(summary);
+    if (notices.isEmpty) {
+      replaceSummary(summary);
+      return;
+    }
+    final shown = await store.conversation(group.id);
+    if (!ref.mounted) return;
+    replaceSummary(shown ?? summary);
   }
 
   Future<void> _applyPins(String conversationId, List<PinnedMessage> pins) async {
     await ref.read(chatStoreProvider).saveServerPins(conversationId, pins);
     final summary = await ref.read(chatStoreProvider).conversation(conversationId);
     if (summary != null && ref.mounted) replaceSummary(summary);
+  }
+
+  LastMessagePreview? _namedPreview(LastMessagePreview? last, GroupResponse group) {
+    if (last == null) return null;
+    for (final member in group.members) {
+      if (member.userId != last.senderId) continue;
+      return last.copyWith(sender: senderFromMember(member, last.sender));
+    }
+    return last;
   }
 
   Future<void> setPeerMessaging(String userId, bool allowed) {
@@ -725,8 +782,12 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
         unawaited(_forgetConversation(event));
       case UserProfileUpdatedEvent():
         unawaited(_afterProfiles(live.profileUpdated(event)));
-      case ContactNicknameUpdatedEvent():
+      case ContactNicknameUpdatedEvent(:final userId, :final nickname):
+        _showPrivateAlias(userId, nickname);
         unawaited(_afterProfiles(live.nicknameUpdated(event)));
+        if (ref.exists(contactsProvider)) {
+          ref.read(contactsProvider.notifier).applyNickname(userId, nickname);
+        }
       case MessagePinnedEvent(:final change):
         unawaited(_applyPins(change.conversationId, change.pinnedMessages));
       case MessageUnpinnedEvent(:final change):
@@ -836,8 +897,8 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
         );
       case ConnectionReadyEvent():
         unawaited(_reloadQuietly());
-      case GroupChangedEvent(:final group):
-        if (group != null) unawaited(_applyGroup(group));
+      case GroupChangedEvent():
+        unawaited(_applyGroup(event));
       default:
         break;
     }

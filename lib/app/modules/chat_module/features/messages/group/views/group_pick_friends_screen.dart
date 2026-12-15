@@ -33,7 +33,8 @@ class _GroupPickFriendsScreenState
     final l10n = context.l10n;
     final friends = ref.watch(contactsProvider).value?.friends ?? const [];
     final top = MediaQuery.viewPaddingOf(context).top;
-    return Scaffold(
+    return LightChrome(
+      child: Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: Column(
         children: [
@@ -138,6 +139,7 @@ class _GroupPickFriendsScreenState
           ),
         ],
       ),
+    ),
     );
   }
 }

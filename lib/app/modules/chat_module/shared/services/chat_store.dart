@@ -579,6 +579,45 @@ class ChatStore {
     if (changed.isNotEmpty) await saveMessages(changed);
   }
 
+  /// Rewrites sender labels for one chat. Used when a group or private alias changes.
+  Future<void> patchConversationSenders(
+    String conversationId,
+    Map<String, MessageSender> named,
+  ) async {
+    final owner = _ownerId;
+    if (owner == null || conversationId.isEmpty || named.isEmpty) return;
+    final db = await _ready();
+    final rows = await db.query(
+      'messages',
+      columns: ['payload'],
+      where: 'owner_id = ? AND conversation_id = ?',
+      whereArgs: [owner, conversationId],
+    );
+    final changed = <HistoryMessage>[];
+    for (final row in rows) {
+      final message = HistoryMessage.fromJson(
+        jsonDecode(row['payload']! as String) as Map<String, dynamic>,
+      );
+      final next = named[message.senderId];
+      if (next == null) continue;
+      final current = message.sender ?? MessageSender(userId: message.senderId);
+      final merged = current.copyWith(
+        username: next.username,
+        displayName: next.displayName,
+        nickname: next.nickname,
+        clearNickname: next.nickname == null || next.nickname!.isEmpty,
+        profileImage: next.profileImage,
+      );
+      if (merged.displayName == current.displayName &&
+          merged.nickname == current.nickname &&
+          merged.username == current.username) {
+        continue;
+      }
+      changed.add(_copyMessage(message, sender: merged));
+    }
+    if (changed.isNotEmpty) await saveMessages(changed);
+  }
+
   Future<void> setPinnedMessage(
     String conversationId, {
     String? messageId,

@@ -30,9 +30,10 @@ import 'package:iuqt/app/modules/chat_module/features/scan/models/qr_payload.dar
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
 import 'package:iuqt/app/core/widgets/themed_dialog.dart';
 import 'package:iuqt/app/modules/chat_module/features/contacts/apis/contact_repositories.dart';
+import 'package:iuqt/app/modules/chat_module/features/contacts/viewmodels/contacts_controller.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
 import 'chat_add_members_screen.dart';
-import 'media_gallery_screen.dart';
+import 'chat_thread_tools.dart';
 import 'message_search_screen.dart';
 
 const _headerBg =
@@ -135,11 +136,13 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
     final canManage =
         group != null &&
         (group.isAdmin ||
+            (me != null && group.createdBy == me) ||
             (me != null &&
                 group.members.any(
                   (member) => member.userId == me && member.role == 'admin',
                 )));
-    return Scaffold(
+    return LightChrome(
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: Column(
         children: [
@@ -178,6 +181,13 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
                             : l10n.chatGroupNoticeHint,
                         onTap: canManage ? () => _editNotice(group) : null,
                       ),
+                    if (widget.isGroup && group != null)
+                      _Row(
+                        iconData: Icons.badge_outlined,
+                        title: l10n.chatGroupAlias,
+                        subtitle: _myGroupAlias(group, me) ?? l10n.chatGroupAliasHint,
+                        onTap: () => _setGroupAlias(group, me),
+                      ),
                     if (widget.isGroup)
                       _Row(
                         icon: '$_infoIcons/group_or_code.svg',
@@ -194,7 +204,7 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => MediaGalleryScreen(
+                            builder: (_) => ChatThreadMediaScreen(
                               conversationId: widget.conversationId,
                               isGroup: widget.isGroup,
                             ),
@@ -248,10 +258,11 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
                     expanded: _showAllMembers,
                     onToggle: () =>
                         setState(() => _showAllMembers = !_showAllMembers),
-                    onMember: group.isAdmin
+                    onMember: (member) => _openMember(member),
+                    onMemberHold: canManage
                         ? (member) => _memberMenu(group, member.userId)
                         : null,
-                    onAdd: group.canMessage || canManage
+                    onAdd: canManage
                         ? () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
@@ -352,6 +363,7 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -466,19 +478,21 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
   Future<void> _nickname(String userId) async {
     final l10n = context.l10n;
     final current = _conversation(ref, widget.conversationId)?.participant?.nickname ?? '';
-    final field = TextEditingController(text: current);
     final saved = await showDialog<String>(
       context: context,
       builder: (context) => _AppDialog(
         title: l10n.chatNickname,
-        field: field,
+        initialText: current,
+        lines: 1,
         cancel: l10n.commonCancel,
         confirm: l10n.commonSave,
-        result: () => field.text.trim(),
       ),
     );
-    field.dispose();
     if (saved == null || !context.mounted) return;
+    if (saved.length > 50) {
+      context.showMessage(l10n.chatAliasTooLong);
+      return;
+    }
     try {
       if (saved.isEmpty) {
         await ref.read(friendRepositoryProvider).clearNickname(userId);
@@ -490,6 +504,29 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
         nickname: saved.isEmpty ? null : saved,
         clearNickname: saved.isEmpty,
       );
+      final changed = ref.read(conversationListProvider).value?.items ?? const [];
+      for (final item in changed) {
+        if (item.participant?.userId != userId) continue;
+        ref.read(conversationListProvider.notifier).replaceSummary(
+          item.copyWith(
+            participant: item.participant!.copyWith(
+              nickname: saved.isEmpty ? null : saved,
+              clearNickname: saved.isEmpty,
+            ),
+          ),
+        );
+      }
+      if (ref.exists(threadProvider(widget.conversationId))) {
+        ref
+            .read(threadProvider(widget.conversationId).notifier)
+            .applyPrivateAlias(userId, saved.isEmpty ? null : saved);
+      }
+      if (ref.exists(contactsProvider)) {
+        ref.read(contactsProvider.notifier).applyNickname(
+          userId,
+          saved.isEmpty ? null : saved,
+        );
+      }
       if (!context.mounted) return;
       context.showMessage(
         saved.isEmpty ? l10n.chatNicknameCleared : l10n.chatNicknameSaved,
@@ -501,19 +538,63 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
     }
   }
 
+  String? _myGroupAlias(GroupResponse group, String? me) {
+    if (me == null || me.isEmpty) return null;
+    for (final member in group.members) {
+      if (member.userId != me) continue;
+      final nick = member.nickname;
+      if (nick != null && nick.isNotEmpty) return nick;
+    }
+    return null;
+  }
+
+  Future<void> _setGroupAlias(GroupResponse group, String? me) async {
+    final l10n = context.l10n;
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (context) => _AppDialog(
+        title: l10n.chatGroupAlias,
+        body: l10n.chatGroupAliasHint,
+        initialText: _myGroupAlias(group, me) ?? '',
+        lines: 1,
+        cancel: l10n.commonCancel,
+        confirm: l10n.commonSave,
+      ),
+    );
+    if (saved == null || !mounted) return;
+    if (saved.length > 50) {
+      context.showMessage(l10n.chatAliasTooLong);
+      return;
+    }
+    final failure = await ref
+        .read(groupInfoProvider(widget.conversationId).notifier)
+        .setMyNickname(saved);
+    if (!mounted) return;
+    if (failure != null) {
+      context.showMessage(failureMessage(l10n, failure));
+      return;
+    }
+    final named = ref.read(groupInfoProvider(widget.conversationId)).value;
+    if (named != null && ref.exists(threadProvider(widget.conversationId))) {
+      ref.read(threadProvider(widget.conversationId).notifier).applyMemberNames(named);
+    }
+    context.showMessage(
+      saved.isEmpty ? l10n.chatNicknameCleared : l10n.chatNicknameSaved,
+      success: true,
+    );
+  }
+
   Future<void> _editNotice(GroupResponse group) async {
-    final controller = TextEditingController(text: group.description ?? '');
     final saved = await showDialog<String>(
       context: context,
       builder: (context) => _AppDialog(
         title: context.l10n.chatGroupNotice,
+        initialText: group.description ?? '',
+        lines: 3,
         cancel: context.l10n.commonClose,
         confirm: context.l10n.commonSave,
-        field: controller,
-        result: () => controller.text.trim(),
       ),
     );
-    controller.dispose();
     if (saved == null) return;
     final failure = await ref
         .read(groupInfoProvider(widget.conversationId).notifier)
@@ -525,36 +606,43 @@ class _InfoBodyState extends ConsumerState<_InfoBody> {
     }
   }
 
+  void _openMember(GroupMember member) {
+    final me = ref.read(sessionProvider).value?.profile?.id;
+    if (member.userId.isEmpty || member.userId == me) return;
+    final title = member.displayName?.isNotEmpty == true
+        ? member.displayName!
+        : (member.username?.isNotEmpty == true ? member.username! : member.label);
+    context.push(
+      AppRoutes.friendInfoLocation(
+        member.userId,
+        title: title,
+        username: member.username,
+        image: member.profileImage,
+      ),
+    );
+  }
+
   Future<void> _memberMenu(GroupResponse group, String userId) async {
     final l10n = context.l10n;
+    final me = ref.read(sessionProvider).value?.profile?.id;
+    if (userId == me) return;
     final member = group.members
         .where((item) => item.userId == userId)
         .firstOrNull;
     if (member == null) return;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(
-                member.role == 'admin'
-                    ? l10n.chatGroupMakeMember
-                    : l10n.chatGroupMakeAdmin,
-              ),
-              onTap: () => Navigator.pop(
-                context,
-                member.role == 'admin' ? 'member' : 'admin',
-              ),
-            ),
-            ListTile(
-              title: Text(l10n.chatGroupRemove),
-              onTap: () => Navigator.pop(context, 'remove'),
-            ),
-          ],
+    final choice = await showThemedActions(
+      context,
+      title: member.label,
+      body: '',
+      actions: [
+        ThemedAction(
+          id: member.role == 'admin' ? 'member' : 'admin',
+          label: member.role == 'admin'
+              ? l10n.chatGroupMakeMember
+              : l10n.chatGroupMakeAdmin,
         ),
-      ),
+        ThemedAction(id: 'remove', label: l10n.chatGroupRemove, danger: true),
+      ],
     );
     if (choice == null) return;
     final notifier = ref.read(
@@ -867,6 +955,7 @@ class _MemberCard extends StatelessWidget {
     required this.onToggle,
     required this.onAdd,
     this.onMember,
+    this.onMemberHold,
   });
 
   final GroupResponse group;
@@ -874,6 +963,7 @@ class _MemberCard extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback? onAdd;
   final ValueChanged<GroupMember>? onMember;
+  final ValueChanged<GroupMember>? onMemberHold;
 
   @override
   Widget build(BuildContext context) {
@@ -943,6 +1033,9 @@ class _MemberCard extends StatelessWidget {
                     ? member.imageUrl
                     : null,
                 onTap: onMember == null ? null : () => onMember!(member),
+                onLongPress: onMemberHold == null
+                    ? null
+                    : () => onMemberHold!(member),
               );
             },
           ),
@@ -972,16 +1065,23 @@ class _MemberCard extends StatelessWidget {
 }
 
 class _MemberTile extends StatelessWidget {
-  const _MemberTile({required this.label, this.imageUrl, this.onTap});
+  const _MemberTile({
+    required this.label,
+    this.imageUrl,
+    this.onTap,
+    this.onLongPress,
+  });
 
   final String label;
   final String? imageUrl;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Column(
         children: [
           AspectRatio(
@@ -1119,104 +1219,150 @@ class _LeaveButton extends StatelessWidget {
   }
 }
 
-class _AppDialog extends StatelessWidget {
+class _AppDialog extends StatefulWidget {
   const _AppDialog({
     required this.title,
     required this.cancel,
     required this.confirm,
     this.body,
-    this.field,
-    this.result,
+    this.initialText,
+    this.lines = 1,
   });
 
   final String title;
   final String cancel;
   final String confirm;
   final String? body;
-  final TextEditingController? field;
-  final String Function()? result;
+  final String? initialText;
+  final int lines;
+
+  @override
+  State<_AppDialog> createState() => _AppDialogState();
+}
+
+class _AppDialogState extends State<_AppDialog> {
+  TextEditingController? _field;
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialText != null) {
+      _field = TextEditingController(text: widget.initialText);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _field?.dispose();
+    super.dispose();
+  }
+
+  void _close(Object? value) {
+    _focus.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.pop(context, value);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: tonePage(context),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22.r)),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20.w, 22.h, 20.w, 16.h),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: toneInk(context, const Color(0xFF241B4B)),
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            SizedBox(height: 12.h),
-            if (body != null)
-              Text(
-                body!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: toneMuted(context, const Color(0xFF8B93A7)), fontSize: 14.sp),
-              ),
-            if (field != null)
-              TextField(
-                controller: field,
-                maxLines: 3,
-                cursorColor: AppColors.gradientViolet,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: const Color(0xFFF7F8FC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14.r),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-            SizedBox(height: 18.h),
-            Row(
+    final field = _field;
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: bottom),
+      child: SingleChildScrollView(
+        child: Dialog(
+          backgroundColor: tonePage(context),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22.r)),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20.w, 22.h, 20.w, 16.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: toneInk(context, const Color(0xFF241B4B)),
-                      side: const BorderSide(color: Color(0xFFE4E7EF)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22.r),
-                      ),
-                    ),
-                    child: Text(cancel),
+                Text(
+                  widget.title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: toneInk(context, const Color(0xFF241B4B)),
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                SizedBox(width: 10.w),
-                Expanded(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: AppColors.brandGradientHorizontal,
-                      borderRadius: BorderRadius.circular(22.r),
+                SizedBox(height: 12.h),
+                if (widget.body != null)
+                  Text(
+                    widget.body!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: toneMuted(context, const Color(0xFF8B93A7)),
+                      fontSize: 14.sp,
                     ),
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(
-                        context,
-                        result == null ? true : result!(),
+                  ),
+                if (field != null)
+                  TextField(
+                    controller: field,
+                    focusNode: _focus,
+                    maxLines: widget.lines,
+                    textInputAction: widget.lines == 1
+                        ? TextInputAction.done
+                        : TextInputAction.newline,
+                    cursorColor: AppColors.gradientViolet,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: const Color(0xFFF7F8FC),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14.r),
+                        borderSide: BorderSide.none,
                       ),
-                      child: Text(
-                        confirm,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                SizedBox(height: 18.h),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _close(null),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: toneInk(context, const Color(0xFF241B4B)),
+                          side: const BorderSide(color: Color(0xFFE4E7EF)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(22.r),
+                          ),
+                        ),
+                        child: Text(widget.cancel),
+                      ),
+                    ),
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: AppColors.brandGradientHorizontal,
+                          borderRadius: BorderRadius.circular(22.r),
+                        ),
+                        child: TextButton(
+                          onPressed: () => _close(
+                            field == null ? true : field.text.trim(),
+                          ),
+                          child: Text(
+                            widget.confirm,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

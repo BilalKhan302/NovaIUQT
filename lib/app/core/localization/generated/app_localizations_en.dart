@@ -442,11 +442,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatBlockedMine =>
-      'You blocked this user. Unblock them before you can send messages.';
+      'You blocked this user, so you are no longer friends. After you unblock, send a friend request. You can message only after they accept.';
 
   @override
   String get chatBlockedTheirs =>
-      'This user blocked you, so you can\'t send messages.';
+      'This user blocked you. You can\'t send messages or a friend request until they unblock you.';
+
+  @override
+  String get chatNeedFriend =>
+      'You are not friends. Send a friend request. Messaging stays off until they accept.';
+
+  @override
+  String get chatRequestSentWait =>
+      'Friend request sent. You can message after they accept.';
+
+  @override
+  String get chatRequestReceivedWait =>
+      'This person sent you a friend request. Accept it to message again.';
+
+  @override
+  String get contactsUnblock => 'Unblock';
 
   @override
   String get chatTypeMessage => 'Message';
@@ -464,10 +479,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatAttachment => 'Attachment';
 
   @override
-  String get chatPickImage => 'Photo';
+  String get chatPickImage => 'Photos';
 
   @override
-  String get chatPickVideo => 'Video';
+  String get chatPickVideo => 'Videos';
+
+  @override
+  String get chatPickDocs => 'Docs';
 
   @override
   String get chatPickAudio => 'Voice note';
@@ -1271,7 +1289,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatGroupAlias => 'My Alias in Group';
 
   @override
-  String get chatGroupAliasHint => 'Set your display name in this group';
+  String get chatGroupAliasHint =>
+      'Shown in this group only. Your username stays the same';
 
   @override
   String get chatGroupAddMemberTitle => 'Add Member';
@@ -1575,7 +1594,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatPin30d => 'Pin for 30 days';
 
   @override
+  String get chatMultiSelect => 'Select';
+
+  @override
+  String get chatPinLimit => 'You can pin up to 3 messages.';
+
+  @override
   String get chatShareContact => 'Share contact';
+
+  @override
+  String get chatShareConfirm => 'Share this contact?';
 
   @override
   String get chatContactCard => 'Contact';
@@ -1600,6 +1628,101 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatNicknameCleared => 'Alias cleared';
+
+  @override
+  String get chatAliasTooLong => 'Alias can be at most 50 characters';
+
+  @override
+  String chatEventYouAdded(String names) {
+    return 'You added $names';
+  }
+
+  @override
+  String chatEventAdded(String actor, String names) {
+    return '$actor added $names';
+  }
+
+  @override
+  String chatEventAddedYou(String actor) {
+    return '$actor added you';
+  }
+
+  @override
+  String chatEventAddedYouAnd(String actor, String names) {
+    return '$actor added you, $names';
+  }
+
+  @override
+  String get chatEventYouJoined => 'You joined';
+
+  @override
+  String chatEventJoined(String name) {
+    return '$name joined';
+  }
+
+  @override
+  String chatEventYouRemoved(String names) {
+    return 'You removed $names';
+  }
+
+  @override
+  String chatEventRemoved(String actor, String names) {
+    return '$actor removed $names';
+  }
+
+  @override
+  String chatEventRemovedYou(String actor) {
+    return '$actor removed you';
+  }
+
+  @override
+  String chatEventRemovedYouAnd(String actor, String names) {
+    return '$actor removed you and $names';
+  }
+
+  @override
+  String chatEventRemovedUnknown(String names) {
+    return '$names was removed';
+  }
+
+  @override
+  String get chatEventYouLeft => 'You left';
+
+  @override
+  String chatEventLeft(String name) {
+    return '$name left';
+  }
+
+  @override
+  String chatEventYouMadeAdmin(String name) {
+    return 'You made $name an admin';
+  }
+
+  @override
+  String chatEventMadeAdmin(String actor, String name) {
+    return '$actor made $name an admin';
+  }
+
+  @override
+  String chatEventMadeYouAdmin(String actor) {
+    return '$actor made you an admin';
+  }
+
+  @override
+  String get chatEventYouAreAdmin => 'You\'re now an admin';
+
+  @override
+  String chatEventNowAdmin(String name) {
+    return '$name is now an admin';
+  }
+
+  @override
+  String get chatEventYouDemoted => 'You\'re no longer an admin';
+
+  @override
+  String chatEventDemoted(String name) {
+    return '$name is no longer an admin';
+  }
 
   @override
   String get chatSearchDate => 'Search by date';

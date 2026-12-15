@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/extensions/context_extensions.dart';
+import '../../core/theme/tone.dart';
 import '../../core/services/connectivity_controller.dart';
 import '../../modules/chat_module/features/calling/viewmodels/call_history_controller.dart';
 import '../../modules/chat_module/features/conversations/viewmodels/conversation_list_controller.dart';
@@ -70,12 +71,13 @@ class HomeShell extends ConsumerWidget {
               ),
             ),
           ),
-        Expanded(child: navigationShell),
+        Expanded(child: LightChrome(child: navigationShell)),
       ],
     );
 
     if (wide) {
-      return Scaffold(
+      return LightChrome(
+        child: Scaffold(
         resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: Row(
@@ -97,12 +99,14 @@ class HomeShell extends ConsumerWidget {
             ],
           ),
         ),
+        ),
       );
     }
 
     final clearance = appBottomBarClearance(context);
     final media = MediaQuery.of(context);
-    return Scaffold(
+    return LightChrome(
+      child: Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.white,
       body: MediaQuery(
@@ -125,6 +129,7 @@ class HomeShell extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

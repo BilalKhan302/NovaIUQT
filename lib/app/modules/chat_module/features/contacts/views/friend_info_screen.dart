@@ -51,16 +51,60 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.knownFriend) {
-      _status = FriendshipStatus(userId: widget.userId, status: 'friends');
-      _loaded = true;
-    }
+    _status = _knownStatus();
+    _blocked = _status?.status == 'blocked';
+    _loaded = true;
     _loadStatus();
+  }
+
+  FriendshipStatus _knownStatus() {
+    if (widget.knownFriend) {
+      return FriendshipStatus(userId: widget.userId, status: 'friends');
+    }
+    final cached = FriendRelationCache.read(widget.userId);
+    if (cached != null) return cached;
+    if (ref.exists(contactsProvider)) {
+      final contacts = ref.read(contactsProvider).value;
+      if (contacts != null) {
+        for (final friend in contacts.friends) {
+          if (friend.id == widget.userId) {
+            return FriendshipStatus(userId: widget.userId, status: 'friends');
+          }
+        }
+        for (final sent in contacts.sent) {
+          if (sent.receiverId == widget.userId) {
+            return FriendshipStatus(userId: widget.userId, status: 'request_sent');
+          }
+        }
+        for (final received in contacts.received) {
+          if (received.senderId == widget.userId) {
+            return FriendshipStatus(
+              userId: widget.userId,
+              status: 'request_received',
+              requestId: received.id,
+            );
+          }
+        }
+      }
+    }
+    if (ref.exists(conversationListProvider)) {
+      final chats = ref.read(conversationListProvider).value?.items;
+      if (chats != null) {
+        for (final item in chats) {
+          if (item.isGroup || item.participant?.userId != widget.userId) continue;
+          if (item.canMessage) {
+            return FriendshipStatus(userId: widget.userId, status: 'friends');
+          }
+        }
+      }
+    }
+    return FriendshipStatus(userId: widget.userId, status: 'none');
   }
 
   Future<void> _loadStatus() async {
     try {
       final status = await ref.read(friendRepositoryProvider).status(widget.userId);
+      FriendRelationCache.save(status);
       if (!mounted) return;
       setState(() {
         _status = status;
@@ -76,6 +120,8 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
   bool get _friends => _status?.status == 'friends';
   bool get _sent => _status?.status == 'request_sent';
   bool get _incoming => _status?.status == 'request_received';
+  bool get _blockedByMe => _status?.status == 'blocked';
+  bool get _blockedByThem => _status?.status == 'blocked_by';
 
   Future<void> _message() async {
     try {
@@ -179,6 +225,10 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
       context.showMessage(failureMessage(context.l10n, failure));
       return;
     }
+    await ref
+        .read(conversationListProvider.notifier)
+        .setPeerMessaging(widget.userId, true);
+    if (!mounted) return;
     context.showMessage(context.l10n.commonDone);
   }
 
@@ -193,15 +243,32 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
         await repository.unblock(widget.userId);
       }
       if (!mounted) return true;
-      setState(() {
-        _status = FriendshipStatus(
-          userId: widget.userId,
-          status: value ? 'blocked' : 'none',
-        );
-      });
-      await ref
-          .read(conversationListProvider.notifier)
-          .setPeerMessaging(widget.userId, !value);
+      if (value) {
+        setState(() {
+          _status = FriendshipStatus(userId: widget.userId, status: 'blocked');
+          _blocked = true;
+        });
+        await ref
+            .read(conversationListProvider.notifier)
+            .setPeerMessaging(widget.userId, false);
+      } else {
+        FriendshipStatus? fresh;
+        try {
+          fresh = await ref.read(friendRepositoryProvider).status(widget.userId);
+        } on AppFailure {
+          fresh = null;
+        }
+        if (!mounted) return true;
+        final next = fresh ??
+            FriendshipStatus(userId: widget.userId, status: 'none');
+        setState(() {
+          _status = next;
+          _blocked = next.status == 'blocked';
+        });
+        await ref
+            .read(conversationListProvider.notifier)
+            .setPeerMessaging(widget.userId, next.status == 'friends');
+      }
       unawaited(ref.read(contactsProvider.notifier).refresh());
       return true;
     } on AppFailure catch (failure) {
@@ -417,12 +484,28 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
               SizedBox(height: 18.h),
               if (!_loaded)
                 const _ActionShimmer()
+              else if (_blockedByThem)
+                Text(
+                  l10n.chatBlockedTheirs,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: toneMuted(context, const Color(0xFF8B93A7)),
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
+                )
               else
               _PrimaryAction(
                 busy: false,
                 enabled: !_sent,
-                icon: _friends ? Icons.chat_bubble_outline : Icons.person_add_alt_1,
-                label: _friends
+                icon: _blockedByMe
+                    ? Icons.lock_open
+                    : _friends
+                    ? Icons.chat_bubble_outline
+                    : Icons.person_add_alt_1,
+                label: _blockedByMe
+                    ? l10n.contactsUnblock
+                    : _friends
                     ? l10n.friendInfoSendMessage
                     : _incoming
                     ? l10n.contactsAccept
@@ -431,6 +514,8 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
                     : l10n.contactsAddFriend,
                 onPressed: _sent
                     ? null
+                    : _blockedByMe
+                    ? () => _applyBlock(false)
                     : _friends
                     ? _message
                     : _incoming
