@@ -965,6 +965,43 @@ class ChatStore {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  Future<void> patchGroupProfiles(
+    String userId, {
+    String? displayName,
+    String? username,
+    String? profileImage,
+  }) async {
+    final owner = _ownerId;
+    if (owner == null || userId.isEmpty) return;
+    final db = await _ready();
+    final rows = await db.query(
+      'groups',
+      where: 'owner_id = ?',
+      whereArgs: [owner],
+    );
+    for (final row in rows) {
+      final payload = row['payload'];
+      if (payload is! String || payload.isEmpty) continue;
+      final group = GroupResponse.fromJson(
+        jsonDecode(payload) as Map<String, dynamic>,
+      );
+      if (!group.members.any((member) => member.userId == userId)) continue;
+      await saveGroup(
+        group.replaceMembers([
+          for (final member in group.members)
+            if (member.userId == userId)
+              member.withUpdated(
+                displayName: displayName,
+                username: username,
+                profileImage: profileImage,
+              )
+            else
+              member,
+        ]),
+      );
+    }
+  }
+
   Future<void> saveGroup(GroupResponse group) async {
     final owner = _ownerId;
     if (owner == null) return;

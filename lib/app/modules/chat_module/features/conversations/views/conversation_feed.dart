@@ -40,7 +40,7 @@ class ConversationFeed extends ConsumerWidget {
       data: (state) {
         final ready =
             ref.watch(sessionProvider).value?.status == SessionStatus.ready;
-        if (state.items.isEmpty && !ready) {
+        if (state.items.isEmpty && (!ready || !state.loaded)) {
           return const ConversationSkeleton();
         }
         final archivedItems =

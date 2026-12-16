@@ -202,13 +202,17 @@ class FriendSummary {
   FriendSummary copyWith({
     String? nickname,
     bool clearNickname = false,
+    String? displayName,
+    String? username,
+    String? profileImage,
+    bool clearImage = false,
   }) {
     return FriendSummary(
       id: id,
-      username: username,
-      displayName: displayName,
+      username: username ?? this.username,
+      displayName: displayName ?? this.displayName,
       nickname: clearNickname ? null : (nickname ?? this.nickname),
-      profileImage: profileImage,
+      profileImage: clearImage ? null : (profileImage ?? this.profileImage),
       friendsSince: friendsSince,
     );
   }

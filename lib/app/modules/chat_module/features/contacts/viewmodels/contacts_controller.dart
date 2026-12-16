@@ -53,6 +53,41 @@ final contactsProvider =
       ContactsController.new,
     );
 
+class ProfilePatch {
+  const ProfilePatch({this.displayName, this.username, this.profileImage});
+
+  final String? displayName;
+  final String? username;
+  final String? profileImage;
+}
+
+class ProfilePatches extends Notifier<Map<String, ProfilePatch>> {
+  @override
+  Map<String, ProfilePatch> build() => const {};
+
+  void apply(
+    String userId, {
+    String? displayName,
+    String? username,
+    String? profileImage,
+  }) {
+    if (userId.isEmpty) return;
+    state = {
+      ...state,
+      userId: ProfilePatch(
+        displayName: displayName,
+        username: username,
+        profileImage: profileImage,
+      ),
+    };
+  }
+}
+
+final profilePatchesProvider =
+    NotifierProvider<ProfilePatches, Map<String, ProfilePatch>>(
+      ProfilePatches.new,
+    );
+
 class ContactsController extends AsyncNotifier<ContactsState> {
   var _pending = 0;
   var _stamp = 0;
@@ -87,6 +122,33 @@ class ContactsController extends AsyncNotifier<ContactsState> {
     if (current.sent.any((entry) => entry.id == item.id)) return;
     state = AsyncData(
       current.copyWith(sent: [item, ...current.sent], clearFailure: true),
+    );
+  }
+
+  void applyProfile(
+    String userId, {
+    String? displayName,
+    String? username,
+    String? profileImage,
+  }) {
+    final current = state.value;
+    if (current == null || userId.isEmpty) return;
+    final image = profileImage?.trim();
+    state = AsyncData(
+      current.copyWith(
+        friends: [
+          for (final friend in current.friends)
+            if (friend.id == userId)
+              friend.copyWith(
+                displayName: displayName,
+                username: username,
+                profileImage: image,
+                clearImage: image != null && image.isEmpty,
+              )
+            else
+              friend,
+        ],
+      ),
     );
   }
 

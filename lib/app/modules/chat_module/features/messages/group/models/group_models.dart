@@ -37,6 +37,29 @@ class GroupMember {
     return userId;
   }
 
+  GroupMember withUpdated({
+    String? displayName,
+    String? username,
+    String? profileImage,
+  }) {
+    final image = profileImage?.trim();
+    return GroupMember(
+      userId: userId,
+      role: role,
+      joinedAt: joinedAt,
+      username: (username != null && username.isNotEmpty) ? username : this.username,
+      displayName: (displayName != null && displayName.isNotEmpty)
+          ? displayName
+          : this.displayName,
+      nickname: nickname,
+      profileImage: image == null
+          ? this.profileImage
+          : (image.isEmpty ? null : image),
+      online: online,
+      lastSeenAt: lastSeenAt,
+    );
+  }
+
   GroupMember withProfile(GroupMember? previous) {
     if (previous == null) return this;
     return GroupMember(
@@ -151,6 +174,29 @@ class GroupResponse {
       active: active,
       createdAt: createdAt ?? previous.createdAt,
       updatedAt: updatedAt ?? previous.updatedAt,
+      created: created,
+    );
+  }
+
+  GroupResponse replaceMembers(
+    List<GroupMember> next, {
+    List<String>? participants,
+  }) {
+    return GroupResponse(
+      id: id,
+      type: type,
+      name: name,
+      description: description,
+      imageMediaId: imageMediaId,
+      imageUrl: imageUrl,
+      createdBy: createdBy,
+      members: next,
+      participants: participants ?? this.participants,
+      myRole: myRole,
+      canMessage: canMessage,
+      active: active,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
       created: created,
     );
   }

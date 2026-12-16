@@ -3213,6 +3213,12 @@ abstract class AppLocalizations {
   /// **'{names} was removed'**
   String chatEventRemovedUnknown(String names);
 
+  /// No description provided for @chatEventYouCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'You created this group'**
+  String get chatEventYouCreated;
+
   /// No description provided for @chatEventYouLeft.
   ///
   /// In en, this message translates to:
@@ -3284,6 +3290,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No matching messages'**
   String get chatSearchEmpty;
+
+  /// No description provided for @chatJumpBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get chatJumpBefore;
+
+  /// No description provided for @chatJumpAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get chatJumpAfter;
+
+  /// No description provided for @chatJumpCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}'**
+  String chatJumpCount(int current, int total);
 
   /// No description provided for @chatGalleryLinks.
   ///

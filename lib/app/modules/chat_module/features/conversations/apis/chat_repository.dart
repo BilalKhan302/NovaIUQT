@@ -242,9 +242,16 @@ class ChatRepository {
   Future<AroundPage> around({
     required String conversationId,
     required String messageId,
+    int before = 40,
+    int after = 20,
   }) {
     return guardApi(
-      () => _api.around(conversationId: conversationId, messageId: messageId),
+      () => _api.around(
+        conversationId: conversationId,
+        messageId: messageId,
+        before: before,
+        after: after,
+      ),
     );
   }
 

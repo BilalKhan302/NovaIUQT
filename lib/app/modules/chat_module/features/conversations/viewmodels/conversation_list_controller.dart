@@ -27,6 +27,7 @@ class ConversationListState {
     required this.offset,
     required this.totalUnread,
     this.loadingMore = false,
+    this.loaded = false,
     this.failure,
   });
 
@@ -35,6 +36,8 @@ class ConversationListState {
   final int offset;
   final int totalUnread;
   final bool loadingMore;
+  /// True after the inbox has finished a load for this account.
+  final bool loaded;
   final AppFailure? failure;
 
   bool get hasMore => items.length < total;
@@ -45,6 +48,7 @@ class ConversationListState {
     int? offset,
     int? totalUnread,
     bool? loadingMore,
+    bool? loaded,
     AppFailure? failure,
     bool clearFailure = false,
   }) {
@@ -54,6 +58,7 @@ class ConversationListState {
       offset: offset ?? this.offset,
       totalUnread: totalUnread ?? this.totalUnread,
       loadingMore: loadingMore ?? this.loadingMore,
+      loaded: loaded ?? this.loaded,
       failure: clearFailure ? null : (failure ?? this.failure),
     );
   }
@@ -132,6 +137,7 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
         total: total < items.length ? items.length : total,
         offset: items.length,
         totalUnread: items.fold<int>(0, (sum, item) => sum + item.unreadCount),
+        loaded: true,
       );
       unawaited(_applyFreshInbox(items));
       return local;
@@ -190,6 +196,7 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
       total: page.total,
       offset: page.offset,
       totalUnread: totalUnread < 0 ? 0 : totalUnread,
+      loaded: true,
     );
   }
 
@@ -313,6 +320,8 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     state = AsyncData(current.copyWith(items: items));
   }
 
+  bool isReading(String conversationId) => _readingId == conversationId;
+
   void reading(String conversationId, {required bool open}) {
     if (open) {
       _readingId = conversationId;
@@ -320,6 +329,23 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
       return;
     }
     if (_readingId == conversationId) _readingId = null;
+  }
+
+  void placeSummary(ConversationSummary summary) {
+    final current = state.value;
+    if (current == null) return;
+    final items = [
+      for (final item in current.items)
+        if (item.conversationId != summary.conversationId) item,
+      summary,
+    ]..sort(compareInbox);
+    state = AsyncData(
+      current.copyWith(
+        items: _visible(items),
+        total: current.total < items.length ? items.length : current.total,
+        loaded: true,
+      ),
+    );
   }
 
   void setUnread(String conversationId, int count) {
@@ -520,16 +546,16 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
   }
 
   Future<void> _applyGroup(GroupChangedEvent event) async {
-    final group = event.group;
-    if (group == null) return;
+    if (event.group == null) return;
     final store = ref.read(chatStoreProvider);
-    final previous = await store.group(group.id);
+    final previous = await store.group(event.group!.id);
     final me = ref.read(sessionProvider).value?.profile?.id;
     final notices = buildGroupEvents(
       event: event,
       previous: previous?.members,
       myId: me,
     );
+    final group = groupAfterEvent(event, previous?.members);
     GroupNames.remember(group.id, group.members);
     await store.saveGroup(group);
     final existing = await store.conversation(group.id);
@@ -781,6 +807,26 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
       case ConversationDeletedEvent():
         unawaited(_forgetConversation(event));
       case UserProfileUpdatedEvent():
+        ref.read(profilePatchesProvider.notifier).apply(
+          event.userId,
+          displayName: event.displayName,
+          username: event.username,
+          profileImage: event.profileImage,
+        );
+        if (ref.exists(contactsProvider)) {
+          ref.read(contactsProvider.notifier).applyProfile(
+            event.userId,
+            displayName: event.displayName,
+            username: event.username,
+            profileImage: event.profileImage,
+          );
+        }
+        unawaited(ref.read(chatStoreProvider).patchGroupProfiles(
+          event.userId,
+          displayName: event.displayName,
+          username: event.username,
+          profileImage: event.profileImage,
+        ));
         unawaited(_afterProfiles(live.profileUpdated(event)));
       case ContactNicknameUpdatedEvent(:final userId, :final nickname):
         _showPrivateAlias(userId, nickname);

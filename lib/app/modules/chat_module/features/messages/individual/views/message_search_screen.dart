@@ -3,18 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import 'package:iuqt/app/core/errors/app_failure.dart';
-import 'package:iuqt/app/core/errors/failure_message.dart';
 import 'package:iuqt/app/core/extensions/context_extensions.dart';
-import 'package:iuqt/app/core/routing/app_routes.dart';
+import 'package:iuqt/app/core/theme/app_colors.dart';
 import 'package:iuqt/app/core/theme/tone.dart';
 import 'package:iuqt/app/core/widgets/dismiss_keyboard.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/apis/chat_repository.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/message_models.dart';
-import 'package:iuqt/app/modules/chat_module/features/messages/individual/viewmodels/thread_controller.dart';
+import 'package:iuqt/app/modules/chat_module/features/messages/individual/viewmodels/search_jump.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
 
 class MessageSearchScreen extends ConsumerStatefulWidget {
@@ -46,6 +44,7 @@ class _MessageSearchScreenState extends ConsumerState<MessageSearchScreen> {
   DateTime? _day;
   DateTime? _from;
   DateTime? _to;
+  var _spot = 0;
   Timer? _debounce;
 
   @override
@@ -101,6 +100,7 @@ class _MessageSearchScreenState extends ConsumerState<MessageSearchScreen> {
         _cursor = page.nextCursor;
         _hasMore = page.hasMore;
         _loading = false;
+        _spot = reset || merged.isEmpty ? 0 : _spot.clamp(0, merged.length - 1);
       });
       await store.saveMessages(page.items);
     } on AppFailure {
@@ -165,127 +165,274 @@ class _MessageSearchScreenState extends ConsumerState<MessageSearchScreen> {
     await _search(reset: true);
   }
 
-  Future<void> _open(HistoryMessage message) async {
-    final failure = await ref
-        .read(threadProvider(widget.conversationId).notifier)
-        .openAround(message.messageId);
-    if (!mounted) return;
-    if (failure != null) {
-      context.showMessage(failureMessage(context.l10n, failure));
-      return;
-    }
-    context.go(
-      AppRoutes.conversationLocation(
-        widget.conversationId,
-        title: widget.title,
-        peerId: widget.peerId,
-        image: widget.imageUrl,
-        kind: widget.kind,
-      ),
+  void _open(int index) {
+    if (_hits.isEmpty) return;
+    final spot = index.clamp(0, _hits.length - 1);
+    setState(() => _spot = spot);
+    ref.read(searchJumpProvider.notifier).show(
+      conversationId: widget.conversationId,
+      messageIds: [for (final item in _hits) item.messageId],
+      index: spot,
     );
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.pop();
+    if (navigator.canPop()) navigator.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final label = _day == null
-        ? (_from == null ? l10n.chatSearchDate : '${_ymd(_from!)} – ${_to == null ? '' : _ymd(_to!)}')
-        : _ymd(_day!);
-    return DismissKeyboard(
-      child: Scaffold(
-        backgroundColor: tonePage(context),
-        appBar: AppBar(title: Text(l10n.chatSearchHistory)),
-        body: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 8.h),
-              child: TextField(
-                controller: _query,
-                onChanged: (_) => _schedule(),
-                decoration: InputDecoration(
-                  hintText: l10n.chatSearchHint,
-                  prefixIcon: const Icon(Icons.search),
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24.r),
-                    borderSide: BorderSide.none,
+    final ink = toneInk(context, const Color(0xFF241B4B));
+    final muted = toneMuted(context, const Color(0xFF8B93A7));
+    final searched = _query.text.trim().isNotEmpty || _day != null || _from != null;
+    final dayLabel = _day == null ? l10n.chatSearchDate : _ymd(_day!);
+    final rangeLabel = _from == null
+        ? l10n.chatSearchRange
+        : '${_ymd(_from!)} – ${_to == null ? '' : _ymd(_to!)}';
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(24.r),
+      borderSide: BorderSide.none,
+    );
+    return LightChrome(
+      child: DismissKeyboard(
+        child: Scaffold(
+          backgroundColor: Colors.white,
+          body: Column(
+            children: [
+              const _SearchHeader(),
+              Padding(
+                padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 8.h),
+                child: TextField(
+                  controller: _query,
+                  onChanged: (_) => _schedule(),
+                  cursorColor: AppColors.gradientViolet,
+                  style: TextStyle(color: ink, fontSize: 15.sp),
+                  decoration: InputDecoration(
+                    hintText: l10n.chatSearchHistoryHint,
+                    hintStyle: const TextStyle(color: Color(0xFF9AA3B2)),
+                    prefixIcon: const Icon(Icons.search, color: Color(0xFF9AA3B2)),
+                    filled: true,
+                    fillColor: const Color(0xFFF4F6FB),
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 12.h),
+                    border: fieldBorder,
+                    enabledBorder: fieldBorder,
+                    focusedBorder: fieldBorder,
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.w),
-              child: Row(
-                children: [
-                  ActionChip(
-                    avatar: const Icon(Icons.calendar_today, size: 16),
-                    label: Text(label),
-                    onPressed: _pickDay,
-                  ),
-                  SizedBox(width: 8.w),
-                  ActionChip(
-                    label: Text(l10n.chatSearchRange),
-                    onPressed: _pickRange,
-                  ),
-                  if (_day != null || _from != null)
-                    IconButton(
-                      onPressed: () {
-                        setState(() {
-                          _day = null;
-                          _from = null;
-                          _to = null;
-                        });
-                        _search(reset: true);
-                      },
-                      icon: const Icon(Icons.close),
+              Padding(
+                padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 8.h),
+                child: Row(
+                  children: [
+                    _DateChip(
+                      label: dayLabel,
+                      selected: _day != null,
+                      icon: Icons.calendar_today,
+                      onTap: _pickDay,
                     ),
-                ],
+                    SizedBox(width: 8.w),
+                    _DateChip(
+                      label: rangeLabel,
+                      selected: _from != null,
+                      onTap: _pickRange,
+                    ),
+                    if (_day != null || _from != null)
+                      IconButton(
+                        onPressed: () {
+                          setState(() {
+                            _day = null;
+                            _from = null;
+                            _to = null;
+                          });
+                          _search(reset: true);
+                        },
+                        icon: Icon(Icons.close, color: muted, size: 20.r),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notice) {
+                    if (notice.metrics.pixels >= notice.metrics.maxScrollExtent - 160) {
+                      _search(reset: false);
+                    }
+                    return false;
+                  },
+                  child: !searched
+                      ? Center(
+                          child: Text(
+                            l10n.chatSearchHistoryHint,
+                            style: TextStyle(color: muted, fontSize: 14.sp),
+                          ),
+                        )
+                      : _hits.isEmpty
+                      ? Center(
+                          child: _loading
+                              ? const CircularProgressIndicator(color: AppColors.gradientViolet)
+                              : Text(
+                                  l10n.chatSearchEmpty,
+                                  style: TextStyle(color: muted, fontSize: 14.sp),
+                                ),
+                        )
+                      : ListView.separated(
+                          padding: EdgeInsets.fromLTRB(8.w, 4.h, 8.w, 24.h),
+                          itemCount: _hits.length + (_loading ? 1 : 0),
+                          separatorBuilder: (_, _) =>
+                              Divider(height: 1, indent: 16.w, endIndent: 16.w, color: toneLine(context)),
+                          itemBuilder: (context, index) {
+                            if (index >= _hits.length) {
+                              return const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Center(
+                                  child: CircularProgressIndicator(color: AppColors.gradientViolet),
+                                ),
+                              );
+                            }
+                            final message = _hits[index];
+                            final when = message.createdAt;
+                            final preview = message.content?.trim();
+                            final body = preview != null && preview.isNotEmpty
+                                ? preview
+                                : message.messageType;
+                            final who = message.sender?.label ?? '';
+                            final selected = index == _spot;
+                            return ListTile(
+                              selected: selected,
+                              selectedTileColor: AppColors.gradientViolet.withValues(alpha: 0.08),
+                              onTap: () => _open(index),
+                              title: Text(
+                                who.isEmpty ? body : who,
+                                maxLines: who.isEmpty ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: who.isEmpty ? ink : AppColors.gradientViolet,
+                                  fontSize: who.isEmpty ? 14.sp : 13.sp,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              subtitle: who.isEmpty
+                                  ? null
+                                  : Text(
+                                      body,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: ink, fontSize: 14.sp),
+                                    ),
+                              trailing: when == null
+                                  ? null
+                                  : Text(
+                                      DateFormat.MMMd().add_jm().format(when.toLocal()),
+                                      style: TextStyle(color: muted, fontSize: 11.sp),
+                                    ),
+                            );
+                          },
+                        ),
+                ),
+              ),
+              if (_hits.isNotEmpty)
+                SearchJumpBar(
+                  index: _spot.clamp(0, _hits.length - 1),
+                  total: _hits.length,
+                  onBefore: _spot < _hits.length - 1 ? () => _open(_spot + 1) : null,
+                  onAfter: _spot > 0 ? () => _open(_spot - 1) : null,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+const _headerBg =
+    'assets/iuqt_icons/chatModuleIcons/bg_gradient_screens/chat_module_main_screens_bg.png';
+
+class _SearchHeader extends StatelessWidget {
+  const _SearchHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.viewPaddingOf(context).top;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage(_headerBg),
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16.w, top + 8.h, 16.w, 18.h),
+        child: Row(
+          children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.28),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18.r),
               ),
             ),
             Expanded(
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (notice) {
-                  if (notice.metrics.pixels >= notice.metrics.maxScrollExtent - 160) {
-                    _search(reset: false);
-                  }
-                  return false;
-                },
-                child: _hits.isEmpty
-                    ? Center(
-                        child: _loading
-                            ? const CircularProgressIndicator()
-                            : Text(l10n.chatSearchEmpty),
-                      )
-                    : ListView.separated(
-                        itemCount: _hits.length + (_loading ? 1 : 0),
-                        separatorBuilder: (_, _) => Divider(height: 1, color: toneLine(context)),
-                        itemBuilder: (context, index) {
-                          if (index >= _hits.length) {
-                            return const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Center(child: CircularProgressIndicator()),
-                            );
-                          }
-                          final message = _hits[index];
-                          final when = message.createdAt;
-                          return ListTile(
-                            onTap: () => _open(message),
-                            title: Text(
-                              message.content?.isNotEmpty == true
-                                  ? message.content!
-                                  : message.messageType,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: when == null
-                                ? null
-                                : Text(DateFormat.yMMMd().add_jm().format(when.toLocal())),
-                          );
-                        },
-                      ),
+              child: Text(
+                context.l10n.chatSearchHistory,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18.sp,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
+            SizedBox(width: 48.r),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DateChip extends StatelessWidget {
+  const _DateChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? Colors.white : toneInk(context, const Color(0xFF241B4B));
+    return GestureDetector(
+      onTap: onTap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: selected ? AppColors.gradientViolet : const Color(0xFFF4F6FB),
+          borderRadius: BorderRadius.circular(18.r),
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14.r, color: color),
+                SizedBox(width: 6.w),
+              ],
+              Text(
+                label,
+                style: TextStyle(color: color, fontSize: 13.sp, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
         ),
       ),
     );

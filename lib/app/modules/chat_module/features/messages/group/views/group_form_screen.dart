@@ -20,6 +20,8 @@ import 'package:iuqt/app/modules/chat_module/features/contacts/models/friend_mod
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/views/chat_add_members_screen.dart';
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/viewmodels/photo_preview.dart';
+import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
+import '../apis/group_repository.dart';
 import '../models/group_models.dart';
 import '../viewmodels/group_controller.dart';
 import 'group_pick_friends_screen.dart';
@@ -218,24 +220,28 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
         return;
       }
       if (alias.isNotEmpty) {
-        final failure = await ref
-            .read(groupInfoProvider(created.id).notifier)
-            .setMyNickname(alias);
-        if (!mounted) return;
-        if (failure != null) {
-          context.showMessage(failureMessage(l10n, failure));
+        try {
+          final named = await ref
+              .read(groupRepositoryProvider)
+              .setNickname(created.id, alias);
+          if (!mounted) return;
+          await ref.read(chatStoreProvider).saveGroup(named);
+        } on AppFailure catch (failure) {
+          if (mounted) context.showMessage(failureMessage(l10n, failure));
         }
       }
       if (!mounted) return;
-      context.showMessage(l10n.commonDone);
-      context.pushReplacement(
-        AppRoutes.conversationLocation(
-          created.id,
-          title: created.name,
-          kind: 'group',
-          image: created.imageUrl,
-        ),
+      final router = GoRouter.of(context);
+      final location = AppRoutes.conversationLocation(
+        created.id,
+        title: created.name,
+        kind: 'group',
+        image: created.imageUrl,
       );
+      router.go(AppRoutes.chats);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        router.push(location);
+      });
     } on AppFailure catch (failure) {
       if (!mounted) return;
       setState(() => _saving = false);

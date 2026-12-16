@@ -1686,6 +1686,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chatEventYouCreated => 'You created this group';
+
+  @override
   String get chatEventYouLeft => 'You left';
 
   @override
@@ -1732,6 +1735,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatSearchEmpty => 'No matching messages';
+
+  @override
+  String get chatJumpBefore => 'Before';
+
+  @override
+  String get chatJumpAfter => 'After';
+
+  @override
+  String chatJumpCount(int current, int total) {
+    return '$current of $total';
+  }
 
   @override
   String get chatGalleryLinks => 'Links';

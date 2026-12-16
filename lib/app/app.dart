@@ -12,6 +12,7 @@ import 'modules/chat_module/features/auth/session/viewmodels/country_catalog_con
 import 'modules/chat_module/features/auth/session/views/widgets/auth_flow_guard.dart';
 import 'modules/chat_module/features/calling/viewmodels/call_controller.dart';
 import 'modules/chat_module/features/calling/views/call_screen.dart';
+import 'modules/chat_module/features/calling/widgets/call_ringtone.dart';
 import 'modules/chat_module/shared/services/chat_socket_service.dart';
 
 class IuqtApp extends ConsumerWidget {
@@ -51,6 +52,7 @@ class IuqtApp extends ConsumerWidget {
                 const AuthFlowGuard(),
                 const CountryCatalogBootstrap(),
                 const CallOverlay(),
+                const CallRingtoneHost(),
               ],
             );
           },

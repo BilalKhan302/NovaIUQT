@@ -36,6 +36,51 @@ import 'chat_add_members_screen.dart';
 import 'chat_thread_tools.dart';
 import 'message_search_screen.dart';
 
+void _openPhoto(
+  BuildContext context, {
+  String? filePath,
+  String? url,
+}) {
+  final fileReady = filePath != null && filePath.isNotEmpty;
+  final resolved = url;
+  if (!fileReady && (resolved == null || resolved.isEmpty)) return;
+  showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'photo',
+    barrierColor: Colors.black,
+    pageBuilder: (context, _, _) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Center(
+                child: InteractiveViewer(
+                  child: fileReady
+                      ? Image.file(File(filePath), fit: BoxFit.contain)
+                      : Image(
+                          image: cachedUserImage(resolved!),
+                          fit: BoxFit.contain,
+                        ),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                left: 8,
+                child: IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 const _headerBg =
     'assets/iuqt_icons/chatModuleIcons/bg_gradient_screens/chat_module_main_screens_bg.png';
 const _infoIcons = 'assets/iuqt_icons/chatModuleIcons/group_info';
@@ -753,7 +798,15 @@ class _GradientHeader extends StatelessWidget {
               child: Stack(
                 children: [
                   Center(
-                    child: Container(
+                    child: GestureDetector(
+                      onTap: localPhoto == null && image == null
+                          ? null
+                          : () => _openPhoto(
+                                context,
+                                filePath: localPhoto,
+                                url: image,
+                              ),
+                      child: Container(
                       padding: EdgeInsets.all(3.r),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
@@ -776,6 +829,7 @@ class _GradientHeader extends StatelessWidget {
                               )
                             : null,
                       ),
+                    ),
                     ),
                   ),
                   if (showCamera)

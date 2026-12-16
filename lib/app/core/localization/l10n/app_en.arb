@@ -646,6 +646,7 @@
   "@chatEventRemovedYouAnd": {"placeholders": {"actor": {"type": "String"}, "names": {"type": "String"}}},
   "chatEventRemovedUnknown": "{names} was removed",
   "@chatEventRemovedUnknown": {"placeholders": {"names": {"type": "String"}}},
+  "chatEventYouCreated": "You created this group",
   "chatEventYouLeft": "You left",
   "chatEventLeft": "{name} left",
   "@chatEventLeft": {"placeholders": {"name": {"type": "String"}}},
@@ -664,6 +665,15 @@
   "chatSearchDate": "Search by date",
   "chatSearchRange": "Date range",
   "chatSearchEmpty": "No matching messages",
+  "chatJumpBefore": "Before",
+  "chatJumpAfter": "After",
+  "chatJumpCount": "{current} of {total}",
+  "@chatJumpCount": {
+    "placeholders": {
+      "current": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
   "chatGalleryLinks": "Links",
   "chatPreviewContact": "Contact",
   "chatPreviewContactNamed": "Contact: {name}",

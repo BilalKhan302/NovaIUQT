@@ -1637,6 +1637,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get chatEventYouCreated => '你创建了群聊';
+
+  @override
   String get chatEventYouLeft => '你退出了群聊';
 
   @override
@@ -1683,6 +1686,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatSearchEmpty => '没有匹配的消息';
+
+  @override
+  String get chatJumpBefore => '之前';
+
+  @override
+  String get chatJumpAfter => '之后';
+
+  @override
+  String chatJumpCount(int current, int total) {
+    return '$current/$total';
+  }
 
   @override
   String get chatGalleryLinks => '链接';
@@ -3334,6 +3348,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get chatEventYouCreated => '你创建了群聊';
+
+  @override
   String get chatEventYouLeft => '你退出了群聊';
 
   @override
@@ -3380,6 +3397,17 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatSearchEmpty => '没有匹配的消息';
+
+  @override
+  String get chatJumpBefore => '之前';
+
+  @override
+  String get chatJumpAfter => '之后';
+
+  @override
+  String chatJumpCount(int current, int total) {
+    return '$current/$total';
+  }
 
   @override
   String get chatGalleryLinks => '链接';

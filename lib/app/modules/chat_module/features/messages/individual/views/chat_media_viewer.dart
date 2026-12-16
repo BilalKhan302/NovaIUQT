@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 
@@ -68,7 +67,7 @@ class _ChatMediaViewerState extends ConsumerState<ChatMediaViewer> {
       final saved = await ChatMediaFiles.write(
         mediaId: widget.mediaId,
         bytes: bytes,
-        extension: _isVideo ? '.mp4' : '.img',
+        extension: _isVideo ? '.mp4' : '.jpg',
       );
       _path = saved.path;
     }
@@ -138,11 +137,7 @@ class _ChatMediaViewerState extends ConsumerState<ChatMediaViewer> {
     final path = _path;
     if (path == null) return;
     try {
-      if (_isVideo) {
-        await Gal.putVideo(path);
-      } else {
-        await Gal.putImage(path);
-      }
+      await ChatMediaFiles.saveToGallery(path, video: _isVideo);
       if (mounted) context.showMessage(context.l10n.mediaSaved);
     } catch (_) {
       if (mounted) context.showMessage(context.l10n.mediaSaveFailed);

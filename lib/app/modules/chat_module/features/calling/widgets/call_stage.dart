@@ -1,8 +1,86 @@
-import 'package:iuqt/app/core/widgets/cached_user_image.dart';
+import 'package:iuqt/app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:livekit_client/livekit_client.dart';
 
 import '../models/call_models.dart';
+import 'call_chrome.dart';
+
+class CallSignals extends StatefulWidget {
+  const CallSignals({
+    required this.room,
+    required this.revision,
+    required this.builder,
+    super.key,
+  });
+
+  final Room? room;
+  final int revision;
+  final Widget Function(BuildContext context, Map<String, double> levels) builder;
+
+  @override
+  State<CallSignals> createState() => _CallSignalsState();
+}
+
+class _CallSignalsState extends State<CallSignals> {
+  EventsListener<RoomEvent>? _events;
+  Room? _room;
+  var _levels = const <String, double>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _bind(widget.room);
+  }
+
+  @override
+  void didUpdateWidget(CallSignals oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.room != widget.room) {
+      _bind(widget.room);
+      return;
+    }
+    if (oldWidget.revision != widget.revision) _read();
+  }
+
+  @override
+  void dispose() {
+    _events?.dispose();
+    super.dispose();
+  }
+
+  void _bind(Room? room) {
+    _events?.dispose();
+    _events = null;
+    _room = room;
+    if (room == null) {
+      _levels = const {};
+      return;
+    }
+    _events = room.createListener()
+      ..on<ActiveSpeakersChangedEvent>((_) => _read());
+    _read();
+  }
+
+  void _read() {
+    final room = _room;
+    if (room == null || !mounted) return;
+    final next = <String, double>{};
+    void take(Participant? person) {
+      if (person == null || !person.isSpeaking) return;
+      final level = person.audioLevel;
+      next[person.identity] = level <= 0 ? 0.35 : level.clamp(0, 1).toDouble();
+    }
+
+    take(room.localParticipant);
+    for (final person in room.remoteParticipants.values) {
+      take(person);
+    }
+    setState(() => _levels = next);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _levels);
+}
 
 class CallParticipantTile extends StatelessWidget {
   const CallParticipantTile({
@@ -12,6 +90,9 @@ class CallParticipantTile extends StatelessWidget {
     this.video,
     this.muted = false,
     this.mirror = false,
+    this.speaking = false,
+    this.level = 0,
+    this.audio = false,
     this.onTap,
     super.key,
   });
@@ -22,11 +103,53 @@ class CallParticipantTile extends StatelessWidget {
   final VideoTrack? video;
   final bool muted;
   final bool mirror;
+  final bool speaking;
+  final double level;
+  final bool audio;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    if (audio) {
+      final ink = Theme.of(context).brightness == Brightness.dark
+          ? Colors.white
+          : const Color(0xFF1C2430);
+      return SizedBox(
+        width: 108,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CallAvatar(
+              name: name,
+              imageUrl: imageUrl,
+              size: 76,
+              speaking: speaking,
+              level: level,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              status == 'ringing' ? '$name · ringing' : name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: ink, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            if (speaking)
+              CallWaveform(level: level, color: AppColors.gradientViolet)
+            else if (muted)
+              Icon(Icons.mic_off, size: 16, color: ink.withValues(alpha: 0.7)),
+          ],
+        ),
+      );
+    }
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      padding: EdgeInsets.all(speaking ? 3 : 0),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: speaking ? AppColors.brandGradient : null,
+      ),
+      child: ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Stack(
         fit: StackFit.expand,
@@ -39,13 +162,27 @@ class CallParticipantTile extends StatelessWidget {
               mirrorMode: mirror ? VideoViewMirrorMode.mirror : VideoViewMirrorMode.off,
             )
           else
-            Center(child: _Avatar(name: name, imageUrl: imageUrl, size: 72)),
+            Center(
+              child: CallAvatar(
+                name: name,
+                imageUrl: imageUrl,
+                size: 72,
+                speaking: speaking,
+                level: level,
+              ),
+            ),
           if (onTap != null)
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: onTap,
               ),
+            ),
+          if (speaking)
+            Positioned(
+              top: 10,
+              right: 10,
+              child: CallWaveform(level: level),
             ),
           Positioned(
             left: 10,
@@ -67,6 +204,7 @@ class CallParticipantTile extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -79,6 +217,9 @@ class CallRoster extends StatelessWidget {
     required this.remoteMuted,
     this.mirrorLocal = true,
     this.chrome = true,
+    this.video = false,
+    this.myImage = '',
+    this.levels = const {},
     this.onTileTap,
     super.key,
   });
@@ -89,6 +230,9 @@ class CallRoster extends StatelessWidget {
   final Map<String, bool> remoteMuted;
   final bool mirrorLocal;
   final bool chrome;
+  final bool video;
+  final String myImage;
+  final Map<String, double> levels;
   final VoidCallback? onTileTap;
 
   @override
@@ -101,11 +245,14 @@ class CallRoster extends StatelessWidget {
       tiles.add(
         CallParticipantTile(
           name: 'You',
-          imageUrl: '',
+          imageUrl: myImage,
           status: 'joined',
-          video: _videoOf(local),
+          video: video ? _videoOf(local) : null,
           muted: local.isMuted,
           mirror: mirrorLocal,
+          speaking: levels.containsKey(local.identity),
+          level: levels[local.identity] ?? 0,
+          audio: !video,
           onTap: onTileTap,
         ),
       );
@@ -113,13 +260,19 @@ class CallRoster extends StatelessWidget {
     final remotes = room?.remoteParticipants.values ?? const Iterable<RemoteParticipant>.empty();
     for (final person in remotes) {
       seen.add(person.identity);
+      final known = call?.participantFor(person.identity);
       tiles.add(
         CallParticipantTile(
-          name: person.name.isEmpty ? person.identity : person.name,
-          imageUrl: '',
+          name: person.name.isEmpty
+              ? (known?.label ?? person.identity)
+              : person.name,
+          imageUrl: callImageUrl(known?.profileImage),
           status: 'joined',
-          video: _videoOf(person),
+          video: video ? _videoOf(person) : null,
           muted: remoteMuted[person.identity] ?? person.isMuted,
+          speaking: levels.containsKey(person.identity),
+          level: levels[person.identity] ?? 0,
+          audio: !video,
           onTap: onTileTap,
         ),
       );
@@ -132,18 +285,65 @@ class CallRoster extends StatelessWidget {
           name: person.label,
           imageUrl: callImageUrl(person.profileImage),
           status: person.status,
+          audio: !video,
           onTap: onTileTap,
         ),
       );
     }
     if (tiles.isEmpty) return const SizedBox.shrink();
-    final columns = tiles.length <= 1 ? 1 : 2;
+    final pad = EdgeInsets.fromLTRB(16, chrome ? 88 : 16, 16, chrome ? 180 : 16);
+    if (!video) {
+      return Padding(
+        padding: pad,
+        child: Center(
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 18,
+            runSpacing: 18,
+            children: tiles,
+          ),
+        ),
+      );
+    }
+    if (tiles.length == 1) {
+      return Padding(padding: pad, child: tiles.first);
+    }
+    if (tiles.length == 2) {
+      return Padding(
+        padding: pad,
+        child: Column(
+          children: [
+            Expanded(flex: 3, child: tiles[0]),
+            const SizedBox(height: 8),
+            Expanded(flex: 2, child: tiles[1]),
+          ],
+        ),
+      );
+    }
+    final columns = tiles.length <= 6 ? 2 : 3;
+    final pageSize = columns * 3;
+    if (tiles.length <= pageSize) {
+      return _tileGrid(tiles, columns, pad);
+    }
+    final pages = <List<Widget>>[];
+    for (var start = 0; start < tiles.length; start += pageSize) {
+      final end = start + pageSize > tiles.length ? tiles.length : start + pageSize;
+      pages.add(tiles.sublist(start, end));
+    }
+    return PageView(
+      children: [
+        for (final page in pages) _tileGrid(page, columns, pad),
+      ],
+    );
+  }
+
+  Widget _tileGrid(List<Widget> tiles, int columns, EdgeInsets padding) {
     return GridView.count(
       crossAxisCount: columns,
       mainAxisSpacing: 8,
       crossAxisSpacing: 8,
       childAspectRatio: tiles.length <= 2 ? 0.8 : 0.75,
-      padding: EdgeInsets.fromLTRB(16, chrome ? 88 : 16, 16, chrome ? 150 : 16),
+      padding: padding,
       children: tiles,
     );
   }
@@ -455,22 +655,3 @@ VideoTrack? _videoOf(Participant participant) {
   return null;
 }
 
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name, required this.imageUrl, required this.size});
-
-  final String name;
-  final String imageUrl;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final letter = name.isEmpty ? '?' : name.characters.first.toUpperCase();
-    return CircleAvatar(
-      radius: size / 2,
-      backgroundImage: imageUrl.startsWith('http') ? cachedUserImage(imageUrl) : null,
-      child: imageUrl.startsWith('http')
-          ? null
-          : Text(letter, style: TextStyle(fontSize: size * 0.38)),
-    );
-  }
-}

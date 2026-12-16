@@ -86,6 +86,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/audio/ringtones/
     - assets/iuqt_icons/chatModuleIcons/add_member_screen/
     - assets/iuqt_icons/chatModuleIcons/bg_gradient_screens/
     - assets/iuqt_icons/chatModuleIcons/chat_main_screen_message/

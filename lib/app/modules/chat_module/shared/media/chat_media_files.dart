@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 
 class ChatMediaFiles {
@@ -17,5 +18,15 @@ class ChatMediaFiles {
       await file.writeAsBytes(bytes, flush: true);
     }
     return file;
+  }
+
+  static Future<void> saveToGallery(String path, {required bool video}) async {
+    final access = await Gal.requestAccess();
+    if (!access) throw StateError('gallery');
+    if (video) {
+      await Gal.putVideo(path);
+    } else {
+      await Gal.putImage(path);
+    }
   }
 }

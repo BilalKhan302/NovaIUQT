@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:iuqt/app/core/extensions/context_extensions.dart';
 import 'package:iuqt/app/core/theme/app_colors.dart';
 import 'package:iuqt/app/modules/chat_module/features/scan/widgets/brand_qr.dart';
+import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_files.dart';
 import '../models/qr_payload.dart';
 import 'qr_widgets.dart';
 
@@ -39,17 +40,30 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
 
   Future<void> _save() async {
     final boundary = _boundary.currentContext?.findRenderObject();
-    if (boundary is! RenderRepaintBoundary) return;
-    final image = await boundary.toImage(pixelRatio: 3);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (bytes == null || !mounted) return;
-    final directory = await getApplicationDocumentsDirectory();
-    final file = File(
-      '${directory.path}/iuqt-qr-${DateTime.now().millisecondsSinceEpoch}.png',
-    );
-    await file.writeAsBytes(bytes.buffer.asUint8List());
     if (!mounted) return;
-    context.showMessage(context.l10n.chatQrSaved);
+    if (boundary is! RenderRepaintBoundary) {
+      context.showMessage(context.l10n.errorsUnknown);
+      return;
+    }
+    try {
+      final image = await boundary.toImage(pixelRatio: 3);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null || !mounted) return;
+      final directory = await getTemporaryDirectory();
+      final file = File(
+        '${directory.path}/iuqt-qr-${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+      await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+      await ChatMediaFiles.saveToGallery(file.path, video: false);
+      if (!mounted) return;
+      context.showMessage(context.l10n.mediaSaved, success: true);
+    } on StateError {
+      if (!mounted) return;
+      context.showMessage(context.l10n.errorsPermission);
+    } catch (_) {
+      if (!mounted) return;
+      context.showMessage(context.l10n.errorsUnknown);
+    }
   }
 
   @override
@@ -77,7 +91,7 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
                 ),
                 Expanded(
                   child: Text(
-                    group ? l10n.scanGroupCode : widget.title,
+                    group ? l10n.scanGroupCode : l10n.scanMyQr,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white,

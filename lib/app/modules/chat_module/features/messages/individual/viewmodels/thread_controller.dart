@@ -144,14 +144,6 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     ref.keepAlive();
     _cancel = CancelToken();
     ref.onDispose(() => _cancel?.cancel());
-    final list = ref.read(conversationListProvider.notifier);
-    ref.onDispose(() => list.reading(conversationId, open: false));
-    unawaited(
-      Future<void>.microtask(() {
-        if (!ref.mounted) return;
-        list.reading(conversationId, open: true);
-      }),
-    );
     final socket = ref.watch(chatSocketControllerProvider);
     final subscription = socket.events.listen(_onSocket);
     final resumes = socket.resumed.listen((_) {
@@ -582,21 +574,21 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       '30d' => const Duration(days: 30),
       _ => const Duration(hours: 24),
     };
-    state = AsyncData(
-      current.copyWith(
-        pins: [
-          PinnedMessage(
-            messageId: messageId,
-            pinnedAt: now,
-            expiresAt: now.add(extra),
-            messageType: source?.messageType ?? 'text',
-            content: source?.content ?? '',
-            deleted: source?.deleted ?? false,
-          ),
-          for (final pin in active)
-            if (pin.messageId != messageId) pin,
-        ],
+    final optimistic = [
+      PinnedMessage(
+        messageId: messageId,
+        pinnedAt: now,
+        expiresAt: now.add(extra),
+        messageType: source?.messageType ?? 'text',
+        content: source?.content ?? '',
+        deleted: source?.deleted ?? false,
       ),
+      for (final pin in active)
+        if (pin.messageId != messageId) pin,
+    ];
+    state = AsyncData(current.copyWith(pins: optimistic));
+    unawaited(
+      ref.read(chatStoreProvider).saveServerPins(conversationId, optimistic),
     );
     try {
       final change = await ref.read(chatRepositoryProvider).pinMessage(
@@ -645,6 +637,10 @@ class ThreadController extends AsyncNotifier<ThreadState> {
   Future<void> _refreshPins() async {
     try {
       final pins = await ref.read(chatRepositoryProvider).listPins(conversationId);
+      if (pins.isEmpty) {
+        final saved = await ref.read(chatStoreProvider).conversation(conversationId);
+        if ((saved?.serverPins ?? const []).isNotEmpty) return;
+      }
       await _applyPins(pins);
     } on AppFailure {
       return;
@@ -728,15 +724,23 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     state = AsyncData(current.copyWith(highlightId: messageId));
   }
 
+  void clearHighlight() {
+    final current = state.value;
+    if (current == null || current.highlightId == null) return;
+    state = AsyncData(current.copyWith(clearHighlight: true));
+  }
+
   Future<AppFailure?> openAround(String messageId) async {
     try {
       final page = await ref.read(chatRepositoryProvider).around(
         conversationId: conversationId,
         messageId: messageId,
+        before: 40,
+        after: 20,
       );
-      await ref.read(chatStoreProvider).saveMessages(page.items);
       final current = state.value;
       if (!ref.mounted || current == null) return null;
+      final target = page.targetMessageId.isEmpty ? messageId : page.targetMessageId;
       state = AsyncData(
         current.copyWith(
           messages: _sorted([
@@ -746,10 +750,11 @@ class ThreadController extends AsyncNotifier<ThreadState> {
           nextCursor: page.beforeCursor,
           hasMoreAfter: page.hasMoreAfter,
           afterCursor: page.afterCursor,
-          highlightId: page.targetMessageId,
+          highlightId: target,
           canMessage: page.canMessage,
         ),
       );
+      unawaited(ref.read(chatStoreProvider).saveMessages(page.items));
       return null;
     } on AppFailure catch (failure) {
       return failure;
@@ -1191,10 +1196,12 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     final rawPins = page.pinnedRaw;
     if (rawPins != null) {
       final pins = readPinnedMessages(rawPins);
-      await store.saveServerPins(conversationId, pins);
-      final current = state.value;
-      if (ref.mounted && current != null) {
-        state = AsyncData(current.copyWith(pins: pins));
+      if (pins.isNotEmpty) {
+        await store.saveServerPins(conversationId, pins);
+        final current = state.value;
+        if (ref.mounted && current != null) {
+          state = AsyncData(current.copyWith(pins: pins));
+        }
       }
     }
     final existing = await store.readCursor(conversationId);
@@ -1417,8 +1424,12 @@ class ThreadController extends AsyncNotifier<ThreadState> {
           previous: previous,
           myId: me,
         );
-        GroupNames.remember(conversationId, event.group!.members);
-        applyMemberNames(event.group!);
+        final shown = groupAfterEvent(
+          event,
+          GroupNames.membersOf(conversationId),
+        );
+        GroupNames.remember(conversationId, shown.members);
+        applyMemberNames(shown);
         for (final notice in notices) {
           unawaited(_keepNotice(notice));
         }
@@ -1816,6 +1827,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     await Future<void>.delayed(Duration.zero);
     if (!ref.mounted) return;
     final list = ref.read(conversationListProvider.notifier);
+    if (!list.isReading(conversationId)) return;
     list.setUnread(conversationId, 0);
     final me = ref.read(sessionProvider).value?.profile?.id;
     final ids = [

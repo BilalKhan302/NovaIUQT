@@ -234,7 +234,7 @@ class ChatApi {
   Future<AroundPage> around({
     required String conversationId,
     required String messageId,
-    int before = 20,
+    int before = 40,
     int after = 20,
   }) async {
     final response = await _dio.get<Map<String, dynamic>>(

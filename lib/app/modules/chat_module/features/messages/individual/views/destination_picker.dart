@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import 'package:iuqt/app/core/localization/generated/app_localizations.dart';
 import 'package:iuqt/app/core/widgets/cached_user_image.dart';
+import 'package:iuqt/app/shared/models/user_profile.dart';
+import 'package:iuqt/app/modules/chat_module/features/contacts/models/friend_models.dart';
 import 'package:iuqt/app/core/extensions/context_extensions.dart';
 import 'package:iuqt/app/core/theme/app_colors.dart';
 import 'package:iuqt/app/core/widgets/themed_dialog.dart';
@@ -106,30 +109,7 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
             ),
             Expanded(
               child: ListView(
-                children: [
-                  if (widget.includeSelf && me != null)
-                    _line(
-                      context,
-                      id: 'user:${me.id}',
-                      label: l10n.chatMyContact,
-                      target: ShareTarget.user(me.id, me.label),
-                    ),
-                  for (final friend in friends)
-                    _line(
-                      context,
-                      id: 'user:${friend.id}',
-                      label: friend.label,
-                      target: ShareTarget.user(friend.id, friend.label),
-                    ),
-                  for (final chat in chats)
-                    if (chat.conversationId != widget.excludeConversationId)
-                      _line(
-                        context,
-                        id: 'chat:${chat.conversationId}',
-                        label: chat.title,
-                        target: ShareTarget.chat(chat.conversationId, chat.title),
-                      ),
-                ],
+                children: _destinations(context, l10n, me, friends, chats),
               ),
             ),
             Padding(
@@ -157,6 +137,55 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
         ),
       ),
     );
+  }
+
+  List<Widget> _destinations(
+    BuildContext context,
+    AppLocalizations l10n,
+    UserProfile? me,
+    List<FriendSummary> friends,
+    List<ConversationSummary> chats,
+  ) {
+    final seenUsers = <String>{};
+    final lines = <Widget>[];
+    if (widget.includeSelf && me != null) {
+      seenUsers.add(me.id);
+      lines.add(
+        _line(
+          context,
+          id: 'user:${me.id}',
+          label: l10n.chatMyContact,
+          target: ShareTarget.user(me.id, me.label),
+        ),
+      );
+    }
+    for (final friend in friends) {
+      if (!seenUsers.add(friend.id)) continue;
+      lines.add(
+        _line(
+          context,
+          id: 'user:${friend.id}',
+          label: friend.label,
+          target: ShareTarget.user(friend.id, friend.label),
+        ),
+      );
+    }
+    for (final chat in chats) {
+      if (chat.conversationId == widget.excludeConversationId) continue;
+      if (!chat.isGroup) {
+        final userId = chat.participant?.userId;
+        if (userId != null && !seenUsers.add(userId)) continue;
+      }
+      lines.add(
+        _line(
+          context,
+          id: 'chat:${chat.conversationId}',
+          label: chat.title,
+          target: ShareTarget.chat(chat.conversationId, chat.title),
+        ),
+      );
+    }
+    return lines;
   }
 
   Widget _line(

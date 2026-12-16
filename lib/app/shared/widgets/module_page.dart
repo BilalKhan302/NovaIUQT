@@ -32,7 +32,7 @@ class ModulePage extends StatelessWidget {
     final bottom = MediaQuery.paddingOf(context).bottom + 12.h;
     return LightChrome(
       child: Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: Colors.white,
       resizeToAvoidBottomInset: false,
       body: Column(
         children: [
@@ -77,9 +77,9 @@ class ModulePage extends StatelessWidget {
           ),
           Expanded(
             child: Transform.translate(
-              offset: Offset(0, -18.h),
+              offset: Offset(0, -6.h),
               child: ListView(
-                padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, bottom),
+                padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, bottom),
                 children: [
                   for (var i = 0; i < children.length; i++) ...[
                     if (i > 0) SizedBox(height: 12.h),

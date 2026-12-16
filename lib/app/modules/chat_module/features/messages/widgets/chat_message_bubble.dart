@@ -16,6 +16,8 @@ class ChatMessageBubble extends StatelessWidget {
     required this.showSender,
     this.showAvatar = true,
     this.senderName,
+    this.onSender,
+    this.onReply,
     this.onRetry,
     super.key,
   });
@@ -25,6 +27,8 @@ class ChatMessageBubble extends StatelessWidget {
   final bool showSender;
   final bool showAvatar;
   final String? senderName;
+  final VoidCallback? onSender;
+  final VoidCallback? onReply;
   final VoidCallback? onRetry;
 
   String? get _senderLabel {
@@ -123,7 +127,9 @@ class ChatMessageBubble extends StatelessWidget {
               )
             else ...[
             if (message.replyToId != null)
-              Container(
+              GestureDetector(
+                onTap: onReply,
+                child: Container(
                 width: double.infinity,
                 margin: EdgeInsets.only(
                   bottom: 6.h,
@@ -156,6 +162,7 @@ class ChatMessageBubble extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+              ),
               ),
             if (media)
               Stack(
@@ -222,17 +229,20 @@ class ChatMessageBubble extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          CircleAvatar(
-            radius: 14.r,
-            backgroundColor: const Color(0xFFE8EEF8),
-            backgroundImage: image == null ? null : cachedUserImage(image),
-            child: image == null
-                ? Icon(
-                    Icons.person,
-                    size: 16.r,
-                    color: AppColors.gradientViolet,
-                  )
-                : null,
+          GestureDetector(
+            onTap: onSender,
+            child: CircleAvatar(
+              radius: 14.r,
+              backgroundColor: const Color(0xFFE8EEF8),
+              backgroundImage: image == null ? null : cachedUserImage(image),
+              child: image == null
+                  ? Icon(
+                      Icons.person,
+                      size: 16.r,
+                      color: AppColors.gradientViolet,
+                    )
+                  : null,
+            ),
           ),
           SizedBox(width: 8.w),
           Flexible(child: bubble),

@@ -18,6 +18,7 @@ import 'package:iuqt/app/core/widgets/dismiss_keyboard.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/apis/chat_repository.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/chat_feature_models.dart';
 import 'package:iuqt/app/modules/chat_module/features/messages/individual/models/message_models.dart';
+import 'package:iuqt/app/modules/chat_module/features/messages/widgets/voice_message_bubble.dart';
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_files.dart';
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
@@ -73,11 +74,15 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
         if (mounted) setState(() {});
       }),
     ];
+    VoiceBus.instance.pauseOthers = () => _player.pause();
     _load();
   }
 
   @override
   void dispose() {
+    if (VoiceBus.instance.pauseOthers != null) {
+      VoiceBus.instance.pauseOthers = null;
+    }
     for (final subscription in _audioSubs) {
       subscription.cancel();
     }
@@ -248,8 +253,17 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
         fileSize: bytes.length,
         durationSeconds: message.durationSeconds,
       );
+      if (message.messageType == 'image' || message.messageType == 'video') {
+        await ChatMediaFiles.saveToGallery(
+          file.path,
+          video: message.messageType == 'video',
+        );
+      }
       if (!mounted) return;
       setState(() => _files[message.messageId] = file.path);
+      if (message.messageType == 'image' || message.messageType == 'video') {
+        context.showMessage(context.l10n.mediaSaved, success: true);
+      }
     } catch (_) {
       if (mounted) context.showMessage(context.l10n.errorsUnknown);
     } finally {
@@ -263,6 +277,7 @@ class _ChatThreadMediaScreenState extends ConsumerState<ChatThreadMediaScreen> {
       await _player.pause();
       return;
     }
+    await VoiceBus.instance.stop();
     if (_playingId == message.messageId) {
       await _player.play();
       return;

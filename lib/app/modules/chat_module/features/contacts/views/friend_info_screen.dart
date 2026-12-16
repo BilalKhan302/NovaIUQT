@@ -376,10 +376,15 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final top = MediaQuery.viewPaddingOf(context).top;
-    final image = _photo(widget.imageUrl);
-    final id = (widget.username != null && widget.username!.isNotEmpty)
-        ? widget.username!
-        : widget.userId;
+    final patch = ref.watch(profilePatchesProvider)[widget.userId];
+    final image = _photo(patch?.profileImage ?? widget.imageUrl);
+    final name = (patch?.displayName != null && patch!.displayName!.isNotEmpty)
+        ? patch.displayName!
+        : widget.title;
+    final handle = (patch?.username != null && patch!.username!.isNotEmpty)
+        ? patch.username!
+        : widget.username;
+    final id = (handle != null && handle.isNotEmpty) ? handle : widget.userId;
     final headerHeight = MediaQuery.sizeOf(context).height * 0.42;
     return Scaffold(
       backgroundColor: Colors.white,
@@ -455,7 +460,7 @@ class _FriendInfoScreenState extends ConsumerState<FriendInfoScreen> {
               ),
               SizedBox(height: 12.h),
               Text(
-                widget.title,
+                name,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: toneInk(context, const Color(0xFF241B4B)),

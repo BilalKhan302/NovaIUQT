@@ -17,6 +17,55 @@ class GroupNames {
   }
 }
 
+/// Drops someone the admin removed or who left, even when the payload still
+/// lists them or omits the member array.
+GroupResponse groupAfterEvent(
+  GroupChangedEvent event,
+  List<GroupMember>? previous,
+) {
+  final raw = event.group;
+  if (raw == null) {
+    throw StateError('Group event is missing the group');
+  }
+  final removing =
+      event.name == 'group.member_removed' || event.name == 'group.member_left';
+  if (!removing) return raw;
+  var drop = event.changedUserIds.where((id) => id.isNotEmpty).toSet();
+  if (drop.isEmpty && previous != null && raw.members.isNotEmpty) {
+    final now = raw.members.map((member) => member.userId).toSet();
+    drop = {
+      for (final member in previous)
+        if (!now.contains(member.userId)) member.userId,
+    };
+  }
+  if (drop.isEmpty) return raw;
+  final source = raw.members.isEmpty ? previous : raw.members;
+  if (source == null || source.isEmpty) return raw;
+  return raw.replaceMembers(
+    [
+      for (final member in source)
+        if (!drop.contains(member.userId)) member,
+    ],
+    participants: [
+      for (final id in raw.participants)
+        if (!drop.contains(id)) id,
+    ],
+  );
+}
+
+ChatMessageItem groupCreatedNotice(GroupResponse group) {
+  final at = DateTime.now().toUtc();
+  return ChatMessageItem(
+    id: 'event-${group.id}-created',
+    conversationId: group.id,
+    senderId: '',
+    messageType: 'system',
+    status: 'sent',
+    content: 'ge|created|1|0||',
+    createdAt: at,
+  );
+}
+
 /// One centered notice in a group chat, such as "Ada added Sam".
 List<ChatMessageItem> buildGroupEvents({
   required GroupChangedEvent event,
@@ -150,6 +199,7 @@ String groupEventLabel(AppLocalizations l10n, String raw) {
     'removed' when targetSelf => l10n.chatEventRemovedYouAnd(actor, names),
     'removed' when actor.isEmpty => l10n.chatEventRemovedUnknown(names),
     'removed' => l10n.chatEventRemoved(actor, names),
+    'created' => l10n.chatEventYouCreated,
     'left' when actorSelf => l10n.chatEventYouLeft,
     'left' => l10n.chatEventLeft(names),
     'admin' when targetSelf =>

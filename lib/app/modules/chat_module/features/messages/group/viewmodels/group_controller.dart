@@ -47,20 +47,32 @@ class GroupCreateController extends Notifier<GroupCreateState> {
           );
       final store = ref.read(chatStoreProvider);
       await store.saveGroup(group);
-      await store.saveConversations([
-        ConversationSummary(
-          conversationId: group.id,
-          type: 'group',
-          name: group.name,
-          description: group.description,
-          imageMediaId: group.imageMediaId,
-          imageUrl: group.imageUrl,
-          membersCount: group.members.length,
-          myRole: group.myRole,
-          unreadCount: 0,
-          canMessage: group.canMessage,
+      final notice = groupCreatedNotice(group);
+      await store.saveMessages([notice.toHistory()]);
+      final summary = ConversationSummary(
+        conversationId: group.id,
+        type: 'group',
+        name: group.name,
+        description: group.description,
+        imageMediaId: group.imageMediaId,
+        imageUrl: group.imageUrl,
+        membersCount: group.members.length,
+        myRole: group.myRole,
+        unreadCount: 0,
+        canMessage: group.canMessage,
+        lastMessage: LastMessagePreview(
+          messageId: notice.id,
+          messageType: 'system',
+          senderId: '',
+          content: notice.content,
+          createdAt: notice.createdAt,
+          status: 'sent',
         ),
-      ]);
+      );
+      await store.saveConversations([summary]);
+      if (ref.mounted) {
+        ref.read(conversationListProvider.notifier).placeSummary(summary);
+      }
       if (!ref.mounted) return group;
       state = const GroupCreateState();
       return group;
@@ -83,10 +95,21 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
   @override
   Future<GroupResponse> build() async {
     final subscription = ref.read(chatSocketControllerProvider).events.listen((event) {
+      if (event is UserProfileUpdatedEvent) {
+        unawaited(_applyProfile(event));
+        return;
+      }
       if (event is! GroupChangedEvent) return;
       final group = event.group;
       if (group == null || group.id != conversationId) return;
-      unawaited(_applyLive(group));
+      unawaited(
+        _applyLive(
+          groupAfterEvent(
+            event,
+            state.value?.members ?? GroupNames.membersOf(conversationId),
+          ),
+        ),
+      );
     });
     ref.onDispose(subscription.cancel);
     final store = ref.read(chatStoreProvider);
@@ -236,14 +259,36 @@ class GroupInfoController extends AsyncNotifier<GroupResponse> {
   Future<AppFailure?> _run(Future<GroupResponse> Function() action) async {
     try {
       final group = await action();
+      if (!ref.mounted) return null;
       await ref.read(chatStoreProvider).saveGroup(group);
+      if (!ref.mounted) return null;
       await _syncConversation(group);
+      if (!ref.mounted) return null;
       GroupNames.remember(conversationId, group.members);
-      if (ref.mounted) state = AsyncData(group);
+      state = AsyncData(group);
       return null;
     } on AppFailure catch (failure) {
       return failure;
     }
+  }
+
+  Future<void> _applyProfile(UserProfileUpdatedEvent event) async {
+    final current = state.value;
+    if (current == null || event.userId.isEmpty) return;
+    if (!current.members.any((member) => member.userId == event.userId)) return;
+    final next = current.replaceMembers([
+      for (final member in current.members)
+        if (member.userId == event.userId)
+          member.withUpdated(
+            displayName: event.displayName,
+            username: event.username,
+            profileImage: event.profileImage,
+          )
+        else
+          member,
+    ]);
+    GroupNames.remember(conversationId, next.members);
+    state = AsyncData(next);
   }
 
   Future<void> _applyLive(GroupResponse group) async {
