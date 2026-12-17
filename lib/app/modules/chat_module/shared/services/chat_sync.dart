@@ -17,13 +17,27 @@ class ChatSync {
   static final _inFlight = <String, Future<List<HistoryMessage>>>{};
   static final _syncedAt = <String, DateTime>{};
 
-  Future<List<HistoryMessage>> catchUp(String conversationId) {
+  /// Drop debounce so resume / reconnect always pull + ACK (needed without VIP).
+  static void invalidate([String? conversationId]) {
+    if (conversationId == null || conversationId.isEmpty) {
+      _syncedAt.clear();
+      return;
+    }
+    _syncedAt.remove(conversationId);
+  }
+
+  Future<List<HistoryMessage>> catchUp(
+    String conversationId, {
+    bool force = false,
+  }) {
     final running = _inFlight[conversationId];
     if (running != null) return running;
-    final synced = _syncedAt[conversationId];
-    if (synced != null &&
-        DateTime.now().difference(synced) < const Duration(seconds: 20)) {
-      return Future.value(const []);
+    if (!force) {
+      final synced = _syncedAt[conversationId];
+      if (synced != null &&
+          DateTime.now().difference(synced) < const Duration(seconds: 20)) {
+        return Future.value(const []);
+      }
     }
     final task = _catchUp(conversationId);
     _inFlight[conversationId] = task;

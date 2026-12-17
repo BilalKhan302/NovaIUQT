@@ -45,6 +45,7 @@ class ChatSocketController with WidgetsBindingObserver {
   IOWebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
   Timer? _retryTimer;
+  Timer? _visibilityHeartbeat;
   bool _closed = false;
   bool _suppress = false;
   bool _reconnecting = false;
@@ -52,6 +53,9 @@ class ChatSocketController with WidgetsBindingObserver {
   int _attempt = 0;
   String _appState = 'foreground';
   String? _openConversationId;
+
+  /// Server trusts visibility for 30s; refresh before that while foreground.
+  static const _visibilityHeartbeatEvery = Duration(seconds: 15);
 
   Stream<ServerWsEvent> get events => _events.stream;
   Stream<void> get resumed => _resumed.stream;
@@ -65,11 +69,16 @@ class ChatSocketController with WidgetsBindingObserver {
     _openConversationId = conversationId == null || conversationId.isEmpty
         ? null
         : conversationId;
-    if (_appState != 'foreground') return;
+    // Always clear server-side active chat when leaving a thread — even if the
+    // app is backgrounded — so resume to inbox does not suppress tray push.
     if (_openConversationId == null) {
-      _send('client.visibility', {'clear_conversation': true});
+      _send('client.visibility', {
+        'app_state': _appState,
+        'clear_conversation': true,
+      });
       return;
     }
+    if (_appState != 'foreground') return;
     _reportVisibility();
   }
 
@@ -187,11 +196,13 @@ class ChatSocketController with WidgetsBindingObserver {
   Future<void> disconnect() async {
     _closed = true;
     _retryTimer?.cancel();
+    _stopVisibilityHeartbeat();
     await _dropChannel();
   }
 
   Future<void> dispose() async {
     WidgetsBinding.instance.removeObserver(this);
+    _stopVisibilityHeartbeat();
     await _subscription?.cancel();
     _subscription = null;
     await disconnect();
@@ -211,16 +222,43 @@ class ChatSocketController with WidgetsBindingObserver {
     if (!_resumed.isClosed) _resumed.add(null);
   }
 
-  void _reportVisibility() {
+  void _reportVisibility({bool fromHeartbeat = false}) {
     if (_appState == 'background') {
       _send('client.visibility', {'app_state': 'background'});
+      _stopVisibilityHeartbeat();
       return;
     }
     final chat = _openConversationId;
-    _send('client.visibility', {
-      'app_state': 'foreground',
-      'conversation_id': ?chat,
+    if (chat == null || chat.isEmpty) {
+      _send('client.visibility', {
+        'app_state': 'foreground',
+        'clear_conversation': true,
+      });
+    } else {
+      _send('client.visibility', {
+        'app_state': 'foreground',
+        'conversation_id': chat,
+      });
+    }
+    if (!fromHeartbeat) _ensureVisibilityHeartbeat();
+  }
+
+  void _ensureVisibilityHeartbeat() {
+    if (_visibilityHeartbeat != null || _appState != 'foreground' || _closed) {
+      return;
+    }
+    _visibilityHeartbeat = Timer.periodic(_visibilityHeartbeatEvery, (_) {
+      if (_appState != 'foreground' || _closed || !isConnected) {
+        _stopVisibilityHeartbeat();
+        return;
+      }
+      _reportVisibility(fromHeartbeat: true);
     });
+  }
+
+  void _stopVisibilityHeartbeat() {
+    _visibilityHeartbeat?.cancel();
+    _visibilityHeartbeat = null;
   }
 
   Future<bool> _open() async {

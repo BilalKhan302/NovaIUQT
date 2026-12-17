@@ -296,13 +296,15 @@ class PushController extends Notifier<PushState> {
 
   Future<void> _ackOpened(String conversationId, String? messageId) async {
     try {
-      await ChatSync(
+      ChatSync.invalidate(conversationId);
+      final added = await ChatSync(
         ref.read(chatRepositoryProvider),
         ref.read(chatStoreProvider),
-      ).catchUp(conversationId);
+      ).catchUp(conversationId, force: true);
       if (!ref.mounted) return;
-      await DeliveryReceipts(ref).ackConversation(
+      await DeliveryReceipts(ref).ackCatchUp(
         conversationId,
+        added,
         extraMessageId: messageId,
       );
     } catch (_) {}

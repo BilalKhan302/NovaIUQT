@@ -92,10 +92,12 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     final socket = ref.watch(chatSocketControllerProvider);
     final subscription = socket.events.listen(_onSocket);
     final resumes = socket.resumed.listen((_) {
-      unawaited(refresh());
+      ChatSync.invalidate();
+      unawaited(refresh(force: true));
     });
     final background = socket.backgrounded.listen((_) {
-      unawaited(refresh());
+      ChatSync.invalidate();
+      unawaited(refresh(force: true));
     });
     ref.onDispose(subscription.cancel);
     ref.onDispose(resumes.cancel);
@@ -161,23 +163,29 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     }
   }
 
-  Future<ConversationListState> _loadGuarded() {
+  Future<ConversationListState> _loadGuarded({bool forceCatchUp = false}) {
     final running = _inFlight;
-    if (running != null) return running;
-    final task = _load();
+    if (running != null && !forceCatchUp) return running;
+    final task = _load(forceCatchUp: forceCatchUp);
     _inFlight = task;
     return task.whenComplete(() {
       if (identical(_inFlight, task)) _inFlight = null;
     });
   }
 
-  Future<ConversationListState> _load() async {
+  Future<ConversationListState> _load({bool forceCatchUp = false}) async {
     final page = await ref
         .read(chatRepositoryProvider)
         .listConversations(limit: _pageSize);
     final store = ref.read(chatStoreProvider);
     await store.saveConversations(page.items);
-    unawaited(_prefetchThreads(page.items, applyLive: false));
+    unawaited(
+      _prefetchThreads(
+        page.items,
+        applyLive: false,
+        forceCatchUp: forceCatchUp,
+      ),
+    );
     final stored = await store.conversations();
     final byId = {for (final item in stored) item.conversationId: item};
     _loadedAt = DateTime.now();
@@ -204,9 +212,29 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
   Future<void> _prefetchThreads(
     List<ConversationSummary> source, {
     bool applyLive = true,
+    bool forceCatchUp = false,
   }) async {
     final account = _accountId;
-    final items = source.take(_pageSize).toList();
+    // Prefer chats that may still need delivery ACK (unread / outbound sent).
+    final prioritized = [
+      ...source.where(
+        (item) =>
+            item.unreadCount > 0 ||
+            item.lastMessage?.status == 'sent',
+      ),
+      ...source.where(
+        (item) =>
+            item.unreadCount == 0 &&
+            item.lastMessage?.status != 'sent',
+      ),
+    ];
+    final seen = <String>{};
+    final items = <ConversationSummary>[];
+    for (final item in prioritized) {
+      if (!seen.add(item.conversationId)) continue;
+      items.add(item);
+      if (items.length >= _pageSize * 2) break;
+    }
     final store = ref.read(chatStoreProvider);
     final repository = ref.read(chatRepositoryProvider);
     const width = 4;
@@ -221,6 +249,7 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
             store,
             repository,
             applyLive: applyLive,
+            forceCatchUp: forceCatchUp,
           ),
       ]);
     }
@@ -232,12 +261,16 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     ChatStore store,
     ChatRepository repository, {
     required bool applyLive,
+    bool forceCatchUp = false,
   }) async {
     if (!ref.mounted || account != _accountId) return;
     try {
-      await ChatSync(repository, store).catchUp(item.conversationId);
+      final added = await ChatSync(repository, store).catchUp(
+        item.conversationId,
+        force: forceCatchUp,
+      );
       if (!ref.mounted || account != _accountId) return;
-      await DeliveryReceipts(ref).ackConversation(item.conversationId);
+      await DeliveryReceipts(ref).ackCatchUp(item.conversationId, added);
       if (!ref.mounted || account != _accountId) return;
       if (!applyLive) return;
       final summary = await store.conversation(item.conversationId);
@@ -709,7 +742,7 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
       state = const AsyncLoading();
     }
     try {
-      final loaded = await _loadGuarded();
+      final loaded = await _loadGuarded(forceCatchUp: force);
       if (!ref.mounted) return;
       final shown = previous == null
           ? loaded
@@ -946,7 +979,8 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
           ),
         );
       case ConnectionReadyEvent():
-        unawaited(_reloadQuietly());
+        ChatSync.invalidate();
+        unawaited(refresh(force: true));
       case GroupChangedEvent():
         unawaited(_applyGroup(event));
       default:
@@ -1019,10 +1053,10 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     return preview.copyWith(status: 'read');
   }
 
-  Future<void> _reloadQuietly() async {
-    if (_recentLoad) return;
+  Future<void> _reloadQuietly({bool force = false}) async {
+    if (!force && _recentLoad) return;
     try {
-      final loaded = await _loadGuarded();
+      final loaded = await _loadGuarded(forceCatchUp: force);
       if (!ref.mounted) return;
       state = AsyncData(loaded);
     } catch (_) {}

@@ -148,10 +148,12 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     final socket = ref.watch(chatSocketControllerProvider);
     final subscription = socket.events.listen(_onSocket);
     final resumes = socket.resumed.listen((_) {
-      unawaited(_syncLatest());
+      ChatSync.invalidate(conversationId);
+      unawaited(_syncLatest(force: true));
     });
     final background = socket.backgrounded.listen((_) {
-      unawaited(_syncLatest());
+      ChatSync.invalidate(conversationId);
+      unawaited(_syncLatest(force: true));
     });
     ref.onDispose(subscription.cancel);
     ref.onDispose(resumes.cancel);
@@ -1086,7 +1088,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     }
   }
 
-  Future<void> _syncLatest() async {
+  Future<void> _syncLatest({bool force = false}) async {
     if (_syncing) return;
     _syncing = true;
     final paging = _paging;
@@ -1095,9 +1097,9 @@ class ThreadController extends AsyncNotifier<ThreadState> {
       final added = await ChatSync(
         ref.read(chatRepositoryProvider),
         ref.read(chatStoreProvider),
-      ).catchUp(conversationId);
+      ).catchUp(conversationId, force: force);
       if (!ref.mounted || paging != _paging) return;
-      await DeliveryReceipts(ref).ackConversation(conversationId);
+      await DeliveryReceipts(ref).ackCatchUp(conversationId, added);
       if (!ref.mounted || paging != _paging) return;
       if (added.isNotEmpty) {
         ref.read(conversationListProvider.notifier).adoptHistory(added);
@@ -1347,6 +1349,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
         if (event is MessageNewEvent) {
           final me = ref.read(sessionProvider).value?.profile?.id;
           if (message.senderId != me) {
+            unawaited(DeliveryReceipts(ref).ackLive(message));
             unawaited(_markRead([ChatMessageItem.fromSent(message)]));
           }
         }
