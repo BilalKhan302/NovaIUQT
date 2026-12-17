@@ -25,6 +25,7 @@ import 'package:iuqt/app/modules/chat_module/shared/services/chat_live_events.da
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_sync.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/delivery_receipts.dart';
+import 'package:iuqt/app/modules/chat_module/shared/services/receipt_reconcile.dart';
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
 
 bool privateCanMessage({
@@ -1352,10 +1353,18 @@ class ThreadController extends AsyncNotifier<ThreadState> {
         }
       case MessageDeliveredEvent(:final messageId, :final conversationId)
           when conversationId == this.conversationId:
-        unawaited(_updateStatus(messageId, 'delivered'));
+        if (state.value?.isGroup ?? false) {
+          ReceiptReconcile.schedule(ref, conversationId, [messageId]);
+        } else {
+          unawaited(_updateStatus(messageId, 'delivered'));
+        }
       case MessageReadEvent(:final messageIds, :final conversationId)
           when conversationId == this.conversationId:
-        unawaited(_markIdsRead(messageIds));
+        if (state.value?.isGroup ?? false) {
+          ReceiptReconcile.schedule(ref, conversationId, messageIds);
+        } else {
+          unawaited(_markIdsRead(messageIds));
+        }
       case MessageDeletedEvent(
         :final messageIds,
         :final forEveryone,
@@ -1726,6 +1735,10 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     );
   }
 
+  void applyAuthoritative(String messageId, String status) {
+    unawaited(_updateStatus(messageId, status));
+  }
+
   Future<void> _updateStatus(String messageId, String status) async {
     final current = state.value;
     if (current == null) return;
@@ -1735,7 +1748,9 @@ class ThreadController extends AsyncNotifier<ThreadState> {
         messages: [
           for (final item in current.messages)
             if (item.id == messageId)
-              updated = item.copyWith(status: status)
+              updated = item.copyWith(
+                status: mergeMessageStatus(item.status, status),
+              )
             else
               item,
         ],
@@ -1754,7 +1769,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     final messages = [
       for (final item in current.messages)
         if (ids.contains(item.id))
-          item.copyWith(status: 'read')
+          item.copyWith(status: mergeMessageStatus(item.status, 'read'))
         else
           item,
     ];
@@ -1830,6 +1845,7 @@ class ThreadController extends AsyncNotifier<ThreadState> {
   Future<void> _markRead(List<ChatMessageItem> messages) async {
     await Future<void>.delayed(Duration.zero);
     if (!ref.mounted) return;
+    if (ref.read(chatSocketControllerProvider).isInBackground) return;
     final list = ref.read(conversationListProvider.notifier);
     if (!list.isReading(conversationId)) return;
     list.setUnread(conversationId, 0);

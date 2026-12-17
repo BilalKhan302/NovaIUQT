@@ -829,8 +829,12 @@ class ChatStore {
     final db = await _ready();
     await db.transaction((txn) async {
       final gates = <String, _MessageGate>{};
+      final held = <String>{};
       for (final item in items) {
         if (item.messageId.isEmpty) continue;
+        if (held.add(item.conversationId)) {
+          await _holdSyncCursor(txn, owner, item.conversationId);
+        }
         final gate = gates[item.conversationId] ??=
             await _gate(txn, owner, item.conversationId);
         if (!gate.allows(item)) continue;
@@ -921,6 +925,97 @@ class ChatStore {
     });
   }
 
+  /// Oldest incoming rows still stored as `sent`, paging past messages that
+  /// are already delivered or were sent by this account.
+  Future<List<String>> pendingIncomingIds({
+    required String conversationId,
+    required String userId,
+    int limit = 100,
+  }) async {
+    final owner = _ownerId;
+    if (owner == null || conversationId.isEmpty || userId.isEmpty) {
+      return const [];
+    }
+    final db = await _ready();
+    final ids = <String>[];
+    String? afterStamp;
+    String? afterId;
+    for (var page = 0; page < 30 && ids.length < limit; page++) {
+      final rows = await db.query(
+        'messages',
+        columns: ['message_id', 'created_at', 'payload'],
+        where: afterStamp == null
+            ? 'owner_id = ? AND conversation_id = ?'
+            : 'owner_id = ? AND conversation_id = ? AND '
+                  '(created_at > ? OR (created_at = ? AND message_id > ?))',
+        whereArgs: afterStamp == null
+            ? [owner, conversationId]
+            : [owner, conversationId, afterStamp, afterStamp, afterId ?? ''],
+        orderBy: 'created_at ASC, message_id ASC',
+        limit: 200,
+      );
+      if (rows.isEmpty) break;
+      for (final row in rows) {
+        final id = row['message_id'] as String?;
+        final payload = row['payload'];
+        if (id == null || id.isEmpty || payload is! String) continue;
+        final decoded = jsonDecode(payload);
+        if (decoded is! Map) continue;
+        if (decoded['sender_id'] == userId) continue;
+        if (decoded['status'] != 'sent') continue;
+        ids.add(id);
+        if (ids.length >= limit) break;
+      }
+      afterStamp = rows.last['created_at'] as String?;
+      afterId = rows.last['message_id'] as String?;
+      if (rows.length < 200) break;
+    }
+    return ids;
+  }
+
+  /// Keeps the forward-sync cursor on the last contiguous saved message.
+  /// A later live insert must not move it; only a finished catch-up does.
+  Future<void> _holdSyncCursor(
+    DatabaseExecutor txn,
+    String owner,
+    String conversationId,
+  ) async {
+    if (conversationId.isEmpty ||
+        conversationId.startsWith(syncCursorPrefix) ||
+        conversationId == inboxCursor) {
+      return;
+    }
+    final key = '$syncCursorPrefix$conversationId';
+    final existing = await txn.query(
+      'thread_cursors',
+      where: 'owner_id = ? AND conversation_id = ?',
+      whereArgs: [owner, key],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) return;
+    final rows = await txn.query(
+      'messages',
+      columns: ['payload'],
+      where: 'owner_id = ? AND conversation_id = ?',
+      whereArgs: [owner, conversationId],
+      orderBy: 'created_at DESC, message_id DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+    final payload = rows.first['payload'];
+    if (payload is! String || payload.isEmpty) return;
+    final decoded = jsonDecode(payload);
+    if (decoded is! Map) return;
+    final cursor = decoded['cursor'];
+    if (cursor is! String || cursor.isEmpty) return;
+    await txn.insert('thread_cursors', {
+      'owner_id': owner,
+      'conversation_id': key,
+      'next_cursor': cursor,
+      'has_more': 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   Future<ThreadCursor?> readCursor(String conversationId) async {
     final owner = _ownerId;
     if (owner == null) return null;
@@ -939,6 +1034,7 @@ class ChatStore {
   }
 
   static const inboxCursor = '__inbox__';
+  static const syncCursorPrefix = 'sync:';
 
   Future<void> saveInboxTotal(int total) {
     return saveCursor(inboxCursor, nextCursor: '$total', hasMore: false);

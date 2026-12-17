@@ -12,6 +12,7 @@ import '../../../shared/services/chat_live_events.dart';
 import '../../../shared/services/chat_store.dart';
 import '../../../shared/services/chat_sync.dart';
 import '../../../shared/services/delivery_receipts.dart';
+import '../../../shared/services/receipt_reconcile.dart';
 import '../../../shared/models/chat_message_item.dart';
 import '../../contacts/viewmodels/contacts_controller.dart';
 import '../../messages/group/group_event.dart';
@@ -852,11 +853,15 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
         break;
     }
     final current = state.value;
-    if (current == null) return;
+    if (current == null) {
+      if (event is MessageNewEvent) {
+        unawaited(_persistThenReload(event.message));
+      }
+      return;
+    }
     switch (event) {
       case MessageNewEvent(:final message):
         _upsertMessage(current, message, incoming: true);
-        unawaited(DeliveryReceipts(ref).ackLive(message));
       case MessageSentEvent(:final message):
         _upsertMessage(current, message, incoming: false);
       case MessageReadEvent(
@@ -869,7 +874,9 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
             if (item.conversationId == conversationId)
               item.copyWith(
                 unreadCount: _opened.contains(conversationId) ? 0 : unreadCount,
-                lastMessage: _readPreview(item.lastMessage, messageIds),
+                lastMessage: _isGroup(conversationId)
+                    ? item.lastMessage
+                    : _readPreview(item.lastMessage, messageIds),
               )
             else
               item,
@@ -886,14 +893,22 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
         unawaited(
           ref.read(chatStoreProvider).saveConversations(changed.toList()),
         );
-        unawaited(
-          ref.read(chatStoreProvider).patchMessageStatus(
-            conversationId: conversationId,
-            messageIds: messageIds,
-            status: 'read',
-          ),
-        );
+        if (_isGroup(conversationId)) {
+          ReceiptReconcile.schedule(ref, conversationId, messageIds);
+        } else {
+          unawaited(
+            ref.read(chatStoreProvider).patchMessageStatus(
+              conversationId: conversationId,
+              messageIds: messageIds,
+              status: 'read',
+            ),
+          );
+        }
       case MessageDeliveredEvent(:final conversationId, :final messageId):
+        if (_isGroup(conversationId)) {
+          ReceiptReconcile.schedule(ref, conversationId, [messageId]);
+          return;
+        }
         unawaited(
           ref.read(chatStoreProvider).patchMessageStatus(
             conversationId: conversationId,
@@ -1002,11 +1017,50 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     final store = ref.read(chatStoreProvider);
     await store.saveMessages([message.toHistory()]);
     await store.saveConversations([updated]);
+    await DeliveryReceipts(ref).afterStored(message);
   }
 
   Future<void> _persistThenReload(SentMessage message) async {
     await ref.read(chatStoreProvider).saveMessages([message.toHistory()]);
+    await DeliveryReceipts(ref).afterStored(message);
     await _reloadQuietly();
+  }
+
+  bool _isGroup(String conversationId) {
+    final items = state.value?.items;
+    if (items == null) return false;
+    for (final item in items) {
+      if (item.conversationId == conversationId) return item.isGroup;
+    }
+    return false;
+  }
+
+  void applyAuthoritativeStatus(
+    String conversationId,
+    String messageId,
+    String status,
+  ) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        items: [
+          for (final item in current.items)
+            if (item.conversationId == conversationId &&
+                item.lastMessage?.messageId == messageId)
+              item.copyWith(
+                lastMessage: item.lastMessage!.copyWith(
+                  status: mergeMessageStatus(
+                    item.lastMessage?.status ?? '',
+                    status,
+                  ),
+                ),
+              )
+            else
+              item,
+        ],
+      ),
+    );
   }
 
   LastMessagePreview? _readPreview(

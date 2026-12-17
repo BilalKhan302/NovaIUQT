@@ -11,4 +11,5 @@ abstract final class StorageKeys {
   static const cachedProfile = 'cached_profile';
   static const deviceId = 'iuqt_device_id';
   static const privacyAccepted = 'privacy_accepted';
+  static const pendingDeliveryAcks = 'iuqt_pending_delivery_acks';
 }

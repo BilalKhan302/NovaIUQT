@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/errors/app_failure.dart';
@@ -57,8 +58,13 @@ class PushController extends Notifier<PushState> {
   final _seen = <String, DateTime>{};
   void Function()? _pending;
   var _bannerToken = 0;
-  var _ridRetry = false;
   var _booting = false;
+  var _registerAttempt = 0;
+  var _openAttempts = 0;
+  var _flushing = false;
+  String? _expectPath;
+  Timer? _registerTimer;
+  StreamSubscription<void>? _resumeSub;
 
   @override
   PushState build() {
@@ -81,7 +87,15 @@ class PushController extends Notifier<PushState> {
     });
     final router = ref.read(routerProvider);
     router.routerDelegate.addListener(_flush);
+    final socket = ref.read(chatSocketControllerProvider);
+    _resumeSub = socket.resumed.listen((_) {
+      if (!ref.mounted) return;
+      unawaited(_register(force: true));
+      unawaited(DeliveryReceipts(ref).flush());
+    });
     ref.onDispose(() {
+      _registerTimer?.cancel();
+      _resumeSub?.cancel();
       router.routerDelegate.removeListener(_flush);
       gateway.onDelivery = null;
       gateway.onConnected = null;
@@ -130,7 +144,7 @@ class PushController extends Notifier<PushState> {
     }
   }
 
-  Future<void> _register() async {
+  Future<void> _register({bool force = false}) async {
     if (!_hasSession) return;
     final gateway = ref.read(jpushGatewayProvider);
     final platform = gateway.mobilePlatform;
@@ -138,13 +152,9 @@ class PushController extends Notifier<PushState> {
     if (platform == null || userId == null || userId.isEmpty) return;
     final registrationId = await gateway.registrationId();
     if (!ref.mounted) return;
+    if (ref.read(sessionProvider).value?.profile?.id != userId) return;
     if (registrationId.isEmpty) {
-      if (_ridRetry) return;
-      _ridRetry = true;
-      Future.delayed(const Duration(seconds: 2), () {
-        if (!ref.mounted) return;
-        unawaited(_register());
-      });
+      _scheduleRegister();
       return;
     }
     try {
@@ -152,10 +162,32 @@ class PushController extends Notifier<PushState> {
         userId: userId,
         registrationId: registrationId,
         platform: platform,
+        force: force,
+      );
+      _registerAttempt = 0;
+      debugPrint(
+        'Device register ok user=$userId rid=${_mask(registrationId)}',
       );
     } on AppFailure catch (failure) {
       debugPrint('Device register failed: ${failure.code.name}');
+      _scheduleRegister();
     }
+  }
+
+  void _scheduleRegister() {
+    if (_registerAttempt >= 6) return;
+    _registerAttempt += 1;
+    final seconds = [2, 4, 8, 15, 30, 60][_registerAttempt - 1];
+    _registerTimer?.cancel();
+    _registerTimer = Timer(Duration(seconds: seconds), () {
+      if (!ref.mounted) return;
+      unawaited(_register());
+    });
+  }
+
+  String _mask(String value) {
+    if (value.length <= 8) return '****';
+    return '${value.substring(0, 4)}…${value.substring(value.length - 4)}';
   }
 
   void _handle(Map<String, dynamic> message, {required bool opened}) {
@@ -206,7 +238,11 @@ class PushController extends Notifier<PushState> {
     switch (payload.type) {
       case 'new_message':
         if (opened) {
-          _whenReady(() => _openConversation(payload));
+          final id = payload.conversationId;
+          _whenReady(
+            () => _openConversation(payload),
+            expectPath: id == null ? null : '/conversations/$id',
+          );
           return;
         }
         if (ref.read(chatSocketControllerProvider).isInBackground) return;
@@ -281,31 +317,40 @@ class PushController extends Notifier<PushState> {
   void _openConversation(PushPayload payload) {
     final id = payload.conversationId;
     if (id == null) return;
-    unawaited(_ackOpened(id, payload.messageId));
+    unawaited(_ackOpened(id));
     if (_viewing(id)) return;
-    final group = payload.groupName != null;
+    final known = _knownGroup(id);
+    final group = known ?? false;
     ref.read(routerProvider).push(
       AppRoutes.conversationLocation(
         id,
         title: group ? payload.groupName : payload.senderName,
-        kind: group ? 'group' : null,
-        peerId: group ? null : payload.fields['sender_id'],
+        kind: known == true ? 'group' : null,
+        peerId: known == true ? null : payload.fields['sender_id'],
       ),
     );
   }
 
-  Future<void> _ackOpened(String conversationId, String? messageId) async {
+  bool? _knownGroup(String conversationId) {
+    final items = ref.read(conversationListProvider).value?.items;
+    if (items == null) return null;
+    for (final item in items) {
+      if (item.conversationId == conversationId) return item.isGroup;
+    }
+    return null;
+  }
+
+  Future<void> _ackOpened(String conversationId) async {
     try {
       await ChatSync(
         ref.read(chatRepositoryProvider),
         ref.read(chatStoreProvider),
       ).catchUp(conversationId);
       if (!ref.mounted) return;
-      await DeliveryReceipts(ref).ackConversation(
-        conversationId,
-        extraMessageId: messageId,
-      );
-    } catch (_) {}
+      await DeliveryReceipts(ref).ackConversation(conversationId);
+    } catch (error) {
+      debugPrint('Notification sync failed: $error');
+    }
   }
 
   void _openAccepted(PushPayload payload) {
@@ -365,19 +410,36 @@ class PushController extends Notifier<PushState> {
     });
   }
 
-  void _whenReady(void Function() action) {
-    if (_canNavigate) {
-      action();
-      return;
-    }
+  void _whenReady(void Function() action, {String? expectPath}) {
+    _expectPath = expectPath;
     _pending = action;
+    if (_canNavigate) _flush();
   }
 
   void _flush() {
     final action = _pending;
-    if (action == null || !_canNavigate) return;
-    _pending = null;
+    if (action == null || !_canNavigate || _flushing) return;
+    _runPending(action);
+  }
+
+  void _runPending(void Function() action) {
+    _flushing = true;
     action();
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _flushing = false;
+      if (!ref.mounted) return;
+      final path = ref.read(routerProvider).state.uri.path;
+      final blocked = !_canNavigate;
+      final missed = _expectPath != null && path != _expectPath;
+      if ((blocked || missed) && _openAttempts < 4 && _pending != null) {
+        _openAttempts += 1;
+        _flush();
+        return;
+      }
+      _pending = null;
+      _expectPath = null;
+      _openAttempts = 0;
+    });
   }
 
   bool get _canNavigate {
@@ -401,9 +463,13 @@ class PushController extends Notifier<PushState> {
   bool _fresh(String key) {
     final now = DateTime.now();
     _seen.removeWhere(
-      (_, at) => now.difference(at) > const Duration(seconds: 4),
+      (_, at) => now.difference(at) > const Duration(minutes: 2),
     );
-    if (_seen.containsKey(key)) return false;
+    final seenAt = _seen[key];
+    final window = key.startsWith('open|')
+        ? const Duration(seconds: 30)
+        : const Duration(minutes: 2);
+    if (seenAt != null && now.difference(seenAt) < window) return false;
     _seen[key] = now;
     return true;
   }

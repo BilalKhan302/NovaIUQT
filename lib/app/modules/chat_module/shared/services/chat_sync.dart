@@ -6,8 +6,8 @@ import 'chat_store.dart';
 
 /// Pulls messages the phone does not have yet and merges them into SQLite.
 ///
-/// Old pages stay on the phone. A chat that already has a newest cursor only
-/// asks for messages after that cursor. A brand-new chat saves the latest page.
+/// Old pages stay on the phone. Forward sync follows a stored cursor that
+/// live inserts do not move. A brand-new chat saves the latest page.
 class ChatSync {
   ChatSync(this._repository, this._store);
 
@@ -16,34 +16,66 @@ class ChatSync {
 
   static final _inFlight = <String, Future<List<HistoryMessage>>>{};
   static final _syncedAt = <String, DateTime>{};
+  static final _partial = <String>{};
 
   Future<List<HistoryMessage>> catchUp(String conversationId) {
     final running = _inFlight[conversationId];
     if (running != null) return running;
-    final synced = _syncedAt[conversationId];
-    if (synced != null &&
-        DateTime.now().difference(synced) < const Duration(seconds: 20)) {
-      return Future.value(const []);
-    }
-    final task = _catchUp(conversationId);
+    final task = _guarded(conversationId);
     _inFlight[conversationId] = task;
-    return task.then((value) {
-      _syncedAt[conversationId] = DateTime.now();
-      return value;
-    }).whenComplete(() {
+    return task.whenComplete(() {
       if (identical(_inFlight[conversationId], task)) {
         _inFlight.remove(conversationId);
       }
     });
   }
 
+  Future<List<HistoryMessage>> _guarded(String conversationId) async {
+    final marker = await _store.readCursor(_syncKey(conversationId));
+    final continuing = marker?.hasMore == true || _partial.contains(conversationId);
+    final synced = _syncedAt[conversationId];
+    if (!continuing &&
+        synced != null &&
+        DateTime.now().difference(synced) < const Duration(seconds: 20)) {
+      return const [];
+    }
+    try {
+      final value = await _catchUp(conversationId);
+      if (_partial.contains(conversationId)) {
+        _syncedAt.remove(conversationId);
+      } else {
+        _syncedAt[conversationId] = DateTime.now();
+      }
+      return value;
+    } catch (_) {
+      _syncedAt.remove(conversationId);
+      _partial.add(conversationId);
+      rethrow;
+    }
+  }
+
   Future<List<HistoryMessage>> _catchUp(String conversationId) async {
-    final newest = await _store.latestMessages(conversationId, 1);
-    final anchor = newest.isEmpty ? null : newest.last;
-    final cursor = anchor?.cursor;
+    final added = <HistoryMessage>[];
+    for (var pass = 0; pass < 5; pass++) {
+      final walk = await _one(conversationId);
+      added.addAll(walk.items);
+      if (walk.complete) {
+        _partial.remove(conversationId);
+        return added;
+      }
+      _partial.add(conversationId);
+    }
+    return added;
+  }
+
+  Future<_Walk> _one(String conversationId) async {
+    final marker = await _store.readCursor(_syncKey(conversationId));
+    final cursor = marker?.nextCursor;
     if (cursor != null && cursor.isNotEmpty) {
       return _after(conversationId, cursor);
     }
+    final newest = await _store.latestMessages(conversationId, 1);
+    final anchor = newest.isEmpty ? null : newest.last;
     if (anchor == null) {
       final page = await _repository.history(
         conversationId: conversationId,
@@ -59,16 +91,30 @@ class ChatSync {
           hasMore: page.hasMore,
         );
       }
-      return page.items;
+      await _markSync(
+        conversationId,
+        _newestCursor(page.items),
+        complete: true,
+      );
+      return _Walk(page.items, complete: true);
     }
-    return _bridgeGap(conversationId, anchor.messageId);
+    final anchorCursor = anchor.cursor;
+    if (anchorCursor == null || anchorCursor.isEmpty) {
+      final added = await _bridgeGap(conversationId, anchor.messageId);
+      final tip = await _store.latestMessages(conversationId, 1);
+      final finished = added.length < ChatLimits.catchUpPage * 10;
+      await _markSync(
+        conversationId,
+        tip.isEmpty ? null : tip.last.cursor,
+        complete: finished,
+      );
+      return _Walk(added, complete: finished);
+    }
+    return _after(conversationId, anchorCursor);
   }
 
-  /// Messages newer than the newest one already saved.
-  Future<List<HistoryMessage>> _after(
-    String conversationId,
-    String cursor,
-  ) async {
+  /// Messages newer than the confirmed sync cursor, not the newest live row.
+  Future<_Walk> _after(String conversationId, String cursor) async {
     final added = <HistoryMessage>[];
     var bookmark = cursor;
     for (var page = 0; page < 20; page++) {
@@ -78,15 +124,28 @@ class ChatSync {
         cursor: bookmark,
         direction: 'after',
       );
-      if (result.items.isEmpty) break;
+      if (result.items.isEmpty) {
+        await _markSync(conversationId, bookmark, complete: true);
+        return _Walk(added, complete: true);
+      }
       await _store.saveMessages(result.items);
       added.addAll(result.items);
-      if (!result.hasMore) break;
       final next = _newestCursor(result.items) ?? result.nextCursor;
-      if (next == null || next.isEmpty || next == bookmark) break;
+      final advanced = next != null && next.isNotEmpty && next != bookmark;
+      if (!result.hasMore || !advanced) {
+        await _markSync(
+          conversationId,
+          advanced ? next : bookmark,
+          complete: true,
+        );
+        return _Walk(added, complete: true);
+      }
       bookmark = next;
+      await _markSync(conversationId, bookmark, complete: false);
+      if (page == 19) return _Walk(added, complete: false);
     }
-    return added;
+    await _markSync(conversationId, bookmark, complete: false);
+    return _Walk(added, complete: false);
   }
 
   /// Local rows exist but have no server cursor yet. Pull the latest page,
@@ -128,6 +187,34 @@ class ChatSync {
     }
     return added;
   }
+
+  Future<void> _markSync(
+    String conversationId,
+    String? cursor, {
+    required bool complete,
+  }) async {
+    if (complete) {
+      _partial.remove(conversationId);
+    } else {
+      _partial.add(conversationId);
+    }
+    if (cursor == null || cursor.isEmpty) return;
+    await _store.saveCursor(
+      _syncKey(conversationId),
+      nextCursor: cursor,
+      hasMore: !complete,
+    );
+  }
+}
+
+String _syncKey(String conversationId) =>
+    '${ChatStore.syncCursorPrefix}$conversationId';
+
+class _Walk {
+  const _Walk(this.items, {required this.complete});
+
+  final List<HistoryMessage> items;
+  final bool complete;
 }
 
 String? _newestCursor(List<HistoryMessage> items) {

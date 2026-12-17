@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -57,7 +58,9 @@ class JPushGateway {
           onInAppMessageShow: (_) async {},
           onNotifyButtonClick: (_) async {},
           onCommandResult: (_) async {},
-          onReceiveDeviceToken: (_) async {},
+          onReceiveDeviceToken: (_) async {
+            onConnected?.call();
+          },
           onVoipMessage: (_) async {},
         );
         _handlersReady = true;
@@ -83,6 +86,9 @@ class JPushGateway {
       _starting = false;
     }
     await _deliverLaunchNotification();
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      unawaited(_deliverLaunchNotification());
+    });
   }
 
   Future<void> showTray({

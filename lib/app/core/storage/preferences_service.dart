@@ -112,6 +112,14 @@ class PreferencesService {
 
   String? get deviceId => _preferences.getString(StorageKeys.deviceId);
 
+  String? readPendingDeliveryAcks() {
+    return _preferences.getString(StorageKeys.pendingDeliveryAcks);
+  }
+
+  Future<void> writePendingDeliveryAcks(String value) {
+    return _preferences.setString(StorageKeys.pendingDeliveryAcks, value);
+  }
+
   /// Stable per install. Survives logout so the same phone updates one row.
   Future<String> loadOrCreateDeviceId(String platform) async {
     final existing = _preferences.getString(StorageKeys.deviceId);

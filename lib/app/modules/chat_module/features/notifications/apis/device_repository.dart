@@ -20,16 +20,21 @@ class DeviceRepository {
   final DeviceApi _api;
   final PreferencesService _preferences;
   String? _posted;
+  DateTime? _postedAt;
 
   Future<RegisteredDevice?> register({
     required String userId,
     required String registrationId,
     required String platform,
+    bool force = false,
   }) async {
     if (userId.isEmpty || registrationId.isEmpty) return null;
     if (platform != 'android' && platform != 'ios') return null;
     final binding = '$userId|$registrationId';
-    if (_posted == binding) return null;
+    final postedAt = _postedAt;
+    final recent = postedAt != null &&
+        DateTime.now().difference(postedAt) < const Duration(minutes: 10);
+    if (!force && _posted == binding && recent) return null;
     final deviceId = await _preferences.loadOrCreateDeviceId(platform);
     final registered = await guardApi(
       () => _api.register(
@@ -39,6 +44,7 @@ class DeviceRepository {
       ),
     );
     _posted = binding;
+    _postedAt = DateTime.now();
     return registered;
   }
 
@@ -46,6 +52,7 @@ class DeviceRepository {
     final deviceId = _preferences.deviceId;
     if (deviceId == null || deviceId.isEmpty) {
       _posted = null;
+      _postedAt = null;
       return;
     }
     try {
@@ -54,5 +61,6 @@ class DeviceRepository {
       if (failure.code != FailureCode.notFound) rethrow;
     }
     _posted = null;
+    _postedAt = null;
   }
 }

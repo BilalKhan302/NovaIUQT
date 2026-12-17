@@ -35,6 +35,10 @@ final chatSocketControllerProvider = Provider<ChatSocketController>((ref) {
 class ChatSocketController with WidgetsBindingObserver {
   ChatSocketController(this._ref) {
     WidgetsBinding.instance.addObserver(this);
+    _visibilityTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (_closed || _appState != 'foreground' || !isConnected) return;
+      _reportVisibility();
+    });
   }
 
   final Ref _ref;
@@ -45,6 +49,7 @@ class ChatSocketController with WidgetsBindingObserver {
   IOWebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
   Timer? _retryTimer;
+  Timer? _visibilityTimer;
   bool _closed = false;
   bool _suppress = false;
   bool _reconnecting = false;
@@ -65,11 +70,6 @@ class ChatSocketController with WidgetsBindingObserver {
     _openConversationId = conversationId == null || conversationId.isEmpty
         ? null
         : conversationId;
-    if (_appState != 'foreground') return;
-    if (_openConversationId == null) {
-      _send('client.visibility', {'clear_conversation': true});
-      return;
-    }
     _reportVisibility();
   }
 
@@ -191,6 +191,7 @@ class ChatSocketController with WidgetsBindingObserver {
   }
 
   Future<void> dispose() async {
+    _visibilityTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     await _subscription?.cancel();
     _subscription = null;
@@ -213,13 +214,23 @@ class ChatSocketController with WidgetsBindingObserver {
 
   void _reportVisibility() {
     if (_appState == 'background') {
-      _send('client.visibility', {'app_state': 'background'});
+      _send('client.visibility', {
+        'app_state': 'background',
+        'clear_conversation': true,
+      });
       return;
     }
     final chat = _openConversationId;
+    if (chat == null) {
+      _send('client.visibility', {
+        'app_state': 'foreground',
+        'clear_conversation': true,
+      });
+      return;
+    }
     _send('client.visibility', {
       'app_state': 'foreground',
-      'conversation_id': ?chat,
+      'conversation_id': chat,
     });
   }
 
