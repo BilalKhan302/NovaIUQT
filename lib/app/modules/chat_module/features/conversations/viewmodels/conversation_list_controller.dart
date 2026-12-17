@@ -11,6 +11,7 @@ import '../../../shared/services/chat_socket_service.dart';
 import '../../../shared/services/chat_live_events.dart';
 import '../../../shared/services/chat_store.dart';
 import '../../../shared/services/chat_sync.dart';
+import '../../../shared/services/delivery_receipts.dart';
 import '../../../shared/models/chat_message_item.dart';
 import '../../contacts/viewmodels/contacts_controller.dart';
 import '../../messages/group/group_event.dart';
@@ -235,6 +236,8 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     if (!ref.mounted || account != _accountId) return;
     try {
       await ChatSync(repository, store).catchUp(item.conversationId);
+      if (!ref.mounted || account != _accountId) return;
+      await DeliveryReceipts(ref).ackConversation(item.conversationId);
       if (!ref.mounted || account != _accountId) return;
       if (!applyLive) return;
       final summary = await store.conversation(item.conversationId);
@@ -853,6 +856,7 @@ class ConversationListController extends AsyncNotifier<ConversationListState> {
     switch (event) {
       case MessageNewEvent(:final message):
         _upsertMessage(current, message, incoming: true);
+        unawaited(DeliveryReceipts(ref).ackLive(message));
       case MessageSentEvent(:final message):
         _upsertMessage(current, message, incoming: false);
       case MessageReadEvent(

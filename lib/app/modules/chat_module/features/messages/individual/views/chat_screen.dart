@@ -28,6 +28,7 @@ import 'package:iuqt/app/modules/chat_module/features/contacts/viewmodels/contac
 import 'package:iuqt/app/modules/chat_module/features/conversations/models/conversation_models.dart';
 import 'package:iuqt/app/modules/chat_module/shared/models/chat_message_item.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_live_events.dart';
+import 'package:iuqt/app/modules/chat_module/shared/services/chat_socket_service.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/viewmodels/conversation_list_controller.dart';
 import 'package:iuqt/app/modules/chat_module/features/conversations/viewmodels/photo_preview.dart';
 import '../models/chat_feature_models.dart';
@@ -94,6 +95,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _inbox?.reading(widget.conversationId, open: true);
+      ref.read(chatSocketControllerProvider).setOpenChat(widget.conversationId);
       ref.read(threadProvider(widget.conversationId).notifier).showLatest();
     });
   }
@@ -116,6 +118,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void dispose() {
     _inbox?.reading(widget.conversationId, open: false);
+    ref.read(chatSocketControllerProvider).setOpenChat(null);
     _scroll.removeListener(_rememberScroll);
     _input.dispose();
     _scroll.dispose();

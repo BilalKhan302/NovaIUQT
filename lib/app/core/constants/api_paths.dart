@@ -26,6 +26,7 @@ abstract final class ApiPaths {
   static const callsActive = '/api/v1/calls/active';
   static const callsHistory = '/api/v1/calls/history';
   static const countries = '/api/v1/countries';
+  static const devices = '/api/v1/devices';
 
   static String friendRequestAccept(String requestId) =>
       '/api/v1/friends/requests/$requestId/accept';
@@ -89,6 +90,9 @@ abstract final class ApiPaths {
   static String markRead(String conversationId) =>
       '/api/v1/chat/conversations/$conversationId/read';
 
+  static String markDelivered(String conversationId) =>
+      '/api/v1/chat/conversations/$conversationId/delivered';
+
   static String group(String conversationId) =>
       '/api/v1/chat/groups/$conversationId';
 
@@ -138,6 +142,9 @@ abstract final class ApiPaths {
       '/api/v1/calls/$callId/media-mode';
 
   static String callSignal(String callId) => '/api/v1/calls/$callId/signal';
+
+  static String device(String deviceId) =>
+      '$devices/${Uri.encodeComponent(deviceId)}';
 
   static String groupMemberRole(String conversationId, String userId) =>
       '/api/v1/chat/groups/$conversationId/members/$userId/role';

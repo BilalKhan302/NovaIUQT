@@ -6,6 +6,7 @@ import '../../../../../../core/errors/app_failure.dart';
 import '../../../../../../core/network/network.dart';
 import '../../../../../../core/storage/storage_providers.dart';
 import '../../../../../../shared/models/user_profile.dart';
+import '../../../notifications/apis/device_repository.dart';
 import '../apis/auth_repository.dart';
 import '../models/auth_models.dart';
 
@@ -180,6 +181,9 @@ class SessionController extends AsyncNotifier<SessionState> {
   }
 
   Future<void> logout() async {
+    try {
+      await ref.read(deviceRepositoryProvider).unregister();
+    } catch (_) {}
     final refresh = await ref.read(secureStorageProvider).readRefreshToken();
     if (refresh != null && refresh.isNotEmpty) {
       try {
@@ -195,6 +199,9 @@ class SessionController extends AsyncNotifier<SessionState> {
     if (_ending) return;
     _ending = true;
     ref.read(sessionNoticeProvider.notifier).markReplaced();
+    try {
+      await ref.read(deviceRepositoryProvider).unregister();
+    } catch (_) {}
     await _clearLocalSession();
     _ending = false;
   }

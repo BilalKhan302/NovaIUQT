@@ -24,6 +24,7 @@ import 'package:iuqt/app/modules/chat_module/shared/services/chat_socket_service
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_live_events.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_store.dart';
 import 'package:iuqt/app/modules/chat_module/shared/services/chat_sync.dart';
+import 'package:iuqt/app/modules/chat_module/shared/services/delivery_receipts.dart';
 import 'package:iuqt/app/modules/chat_module/shared/media/chat_media_repository.dart';
 
 bool privateCanMessage({
@@ -1095,6 +1096,9 @@ class ThreadController extends AsyncNotifier<ThreadState> {
         ref.read(chatRepositoryProvider),
         ref.read(chatStoreProvider),
       ).catchUp(conversationId);
+      if (!ref.mounted || paging != _paging) return;
+      await DeliveryReceipts(ref).ackConversation(conversationId);
+      if (!ref.mounted || paging != _paging) return;
       if (added.isNotEmpty) {
         ref.read(conversationListProvider.notifier).adoptHistory(added);
       }

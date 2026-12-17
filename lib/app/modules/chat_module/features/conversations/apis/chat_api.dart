@@ -119,6 +119,16 @@ class ChatApi {
     return MarkReadResponse.fromJson(response.data ?? {});
   }
 
+  Future<void> ackDelivered({
+    required String conversationId,
+    required MarkReadRequest request,
+  }) async {
+    await _dio.post<Map<String, dynamic>>(
+      ApiPaths.markDelivered(conversationId),
+      data: request.toJson(),
+    );
+  }
+
   Future<ConversationPage> listArchived({
     int limit = 50,
     int offset = 0,

@@ -1,4 +1,4 @@
-package com.example.iuqt
+package com.pwtool.iuqtapp
 
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
@@ -34,6 +34,6 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
-        private const val CHANNEL = "com.example.iuqt/call_end"
+        private const val CHANNEL = "com.pwtool.iuqtapp/call_end"
     }
 }

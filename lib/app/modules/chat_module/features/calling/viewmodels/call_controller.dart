@@ -874,6 +874,13 @@ class CallController extends Notifier<CallState> {
     state = state.copyWith(clearRemoteNotice: true);
   }
 
+  /// Drops the on-screen call when a push says this call is already over.
+  void closeIfMatches(String callId) {
+    if (callId.isEmpty || state.call?.id != callId) return;
+    if (state.phase == CallPhase.idle) return;
+    _dismissCall();
+  }
+
   void _dismissCall({RemoteCallNotice? notice}) {
     _epoch += 1;
     _endTimer?.cancel();

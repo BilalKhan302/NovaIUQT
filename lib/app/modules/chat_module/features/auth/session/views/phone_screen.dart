@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -12,6 +14,7 @@ import '../../../../../../core/utils/validators.dart';
 import '../models/auth_countries.dart';
 import '../viewmodels/auth_form_controller.dart';
 import '../viewmodels/session_controller.dart';
+import '../../../notifications/viewmodels/push_controller.dart';
 import '../viewmodels/country_catalog_controller.dart';
 import 'widgets/auth_gradient_button.dart';
 import 'widgets/auth_gradient_header.dart';
@@ -265,7 +268,15 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                 value: _accepted,
                 onChanged: busy
                     ? (_) {}
-                    : (value) => setState(() => _accepted = value),
+                    : (value) {
+                        setState(() => _accepted = value);
+                        if (!value) return;
+                        unawaited(
+                          ref
+                              .read(pushControllerProvider.notifier)
+                              .onPrivacyAccepted(),
+                        );
+                      },
               ),
             ),
         ],

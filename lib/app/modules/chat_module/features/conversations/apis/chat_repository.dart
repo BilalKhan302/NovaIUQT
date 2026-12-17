@@ -142,6 +142,18 @@ class ChatRepository {
     );
   }
 
+  Future<void> ackDelivered({
+    required String conversationId,
+    required List<String> messageIds,
+  }) {
+    return guardApi(
+      () => _api.ackDelivered(
+        conversationId: conversationId,
+        request: MarkReadRequest(messageIds: messageIds),
+      ),
+    );
+  }
+
   Future<UnreadCountResponse> unreadCount() {
     return shareInFlight('unread', () => guardApi(_api.unreadCount));
   }

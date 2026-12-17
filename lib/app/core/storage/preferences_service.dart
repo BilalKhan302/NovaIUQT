@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -100,4 +101,34 @@ class PreferencesService {
   Future<void> clearCachedProfile() {
     return _preferences.remove(StorageKeys.cachedProfile);
   }
+
+  bool get privacyAccepted {
+    return _preferences.getBool(StorageKeys.privacyAccepted) ?? false;
+  }
+
+  Future<void> setPrivacyAccepted(bool value) {
+    return _preferences.setBool(StorageKeys.privacyAccepted, value);
+  }
+
+  String? get deviceId => _preferences.getString(StorageKeys.deviceId);
+
+  /// Stable per install. Survives logout so the same phone updates one row.
+  Future<String> loadOrCreateDeviceId(String platform) async {
+    final existing = _preferences.getString(StorageKeys.deviceId);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final created = _installDeviceId(platform);
+    await _preferences.setString(StorageKeys.deviceId, created);
+    return created;
+  }
+}
+
+String _installDeviceId(String platform) {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+  final uuid =
+      '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  return 'flutter-$platform-$uuid';
 }

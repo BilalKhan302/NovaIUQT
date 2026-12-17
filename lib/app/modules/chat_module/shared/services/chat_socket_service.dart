@@ -50,17 +50,46 @@ class ChatSocketController with WidgetsBindingObserver {
   bool _reconnecting = false;
   bool _opening = false;
   int _attempt = 0;
+  String _appState = 'foreground';
+  String? _openConversationId;
 
   Stream<ServerWsEvent> get events => _events.stream;
   Stream<void> get resumed => _resumed.stream;
   Stream<void> get backgrounded => _backgrounded.stream;
   Stream<void> get detached => _detached.stream;
   bool get isConnected => _channel != null && !_closed;
+  bool get isInBackground => _appState == 'background';
+
+  /// The open chat, or null when the user is on the inbox or another screen.
+  void setOpenChat(String? conversationId) {
+    _openConversationId = conversationId == null || conversationId.isEmpty
+        ? null
+        : conversationId;
+    if (_appState != 'foreground') return;
+    if (_openConversationId == null) {
+      _send('client.visibility', {'clear_conversation': true});
+      return;
+    }
+    _reportVisibility();
+  }
+
+  /// True when the frame was written to a live socket.
+  bool ackDelivered(String conversationId, List<String> messageIds) {
+    if (conversationId.isEmpty || messageIds.isEmpty || !isConnected) {
+      return false;
+    }
+    _send('message.ack_delivered', {
+      'conversation_id': conversationId,
+      'message_ids': messageIds,
+    });
+    return true;
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
+        _appState = 'foreground';
         unawaited(_onResume());
       case AppLifecycleState.detached:
         if (!_detached.isClosed) _detached.add(null);
@@ -69,6 +98,8 @@ class ChatSocketController with WidgetsBindingObserver {
         break;
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
+        _appState = 'background';
+        _reportVisibility();
         if (!_backgrounded.isClosed) _backgrounded.add(null);
     }
   }
@@ -176,7 +207,20 @@ class ChatSocketController with WidgetsBindingObserver {
     if (!isConnected) {
       await connect();
     }
+    _reportVisibility();
     if (!_resumed.isClosed) _resumed.add(null);
+  }
+
+  void _reportVisibility() {
+    if (_appState == 'background') {
+      _send('client.visibility', {'app_state': 'background'});
+      return;
+    }
+    final chat = _openConversationId;
+    _send('client.visibility', {
+      'app_state': 'foreground',
+      'conversation_id': ?chat,
+    });
   }
 
   Future<bool> _open() async {
@@ -234,7 +278,10 @@ class ChatSocketController with WidgetsBindingObserver {
           : null;
       if (map == null || _events.isClosed) return;
       final event = ServerWsEvent.parse(map);
-      if (event is ConnectionReadyEvent) _attempt = 0;
+      if (event is ConnectionReadyEvent) {
+        _attempt = 0;
+        _reportVisibility();
+      }
       if (event is SessionReplacedEvent) {
         unawaited(_kickIfOtherSession(event));
       }

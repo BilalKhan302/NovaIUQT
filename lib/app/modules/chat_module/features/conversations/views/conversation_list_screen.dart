@@ -11,6 +11,7 @@ import '../../contacts/viewmodels/contacts_controller.dart';
 import 'calls_tab_view.dart';
 import 'chats_tab_view.dart';
 import 'groups_tab_view.dart';
+import '../../notifications/viewmodels/push_controller.dart';
 import '../widgets/conversation_tile.dart';
 import '../widgets/chat_list_header.dart';
 import '../widgets/chat_list_style.dart';
@@ -32,6 +33,18 @@ class _ConversationListScreenState
   GoRouter? _router;
   var _tab = ChatListTab.chats;
   var _menuOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final pending = ref.read(pushListTabProvider);
+      if (pending == null) return;
+      setState(() => _tab = pending);
+      ref.read(pushListTabProvider.notifier).clear();
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -77,6 +90,11 @@ class _ConversationListScreenState
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(pushListTabProvider, (previous, next) {
+      if (next == null || !mounted) return;
+      setState(() => _tab = next);
+      ref.read(pushListTabProvider.notifier).clear();
+    });
     final top = MediaQuery.viewPaddingOf(context).top;
     final query = _search.text.trim().toLowerCase();
     return DismissKeyboard(

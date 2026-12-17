@@ -9,7 +9,7 @@ import '../viewmodels/call_controller.dart';
 
 /// Tells Android which call to end if the user removes the app from recents.
 abstract final class CallKillBridge {
-  static const _channel = MethodChannel('com.example.iuqt/call_end');
+  static const _channel = MethodChannel('com.pwtool.iuqtapp/call_end');
 
   static Future<void> sync(WidgetRef ref, CallState state) async {
     if (!Platform.isAndroid) return;
