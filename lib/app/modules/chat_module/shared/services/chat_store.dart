@@ -112,7 +112,7 @@ class ChatStore {
       final opened = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-          version: 2,
+          version: 3,
           onCreate: _create,
           onUpgrade: _upgrade,
         ),
@@ -963,6 +963,8 @@ class ChatStore {
         if (decoded is! Map) continue;
         if (decoded['sender_id'] == userId) continue;
         if (decoded['status'] != 'sent') continue;
+        if (!isServerMessageId(id)) continue;
+        if (decoded['message_type'] == 'call') continue;
         ids.add(id);
         if (ids.length >= limit) break;
       }
@@ -1014,6 +1016,73 @@ class ChatStore {
       'next_cursor': cursor,
       'has_more': 0,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> enqueueDeliveryAcks({
+    required String userId,
+    required String conversationId,
+    required List<String> messageIds,
+  }) async {
+    if (userId.isEmpty || conversationId.isEmpty || messageIds.isEmpty) return;
+    final db = await _ready();
+    await db.transaction((txn) async {
+      for (final id in messageIds) {
+        if (!isServerMessageId(id)) continue;
+        await txn.insert('delivery_acks', {
+          'owner_id': userId,
+          'conversation_id': conversationId,
+          'message_id': id,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+    });
+  }
+
+  Future<Map<String, List<String>>> deliveryAckBatch(
+    String userId, {
+    int limit = 100,
+  }) async {
+    if (userId.isEmpty || limit <= 0) return const {};
+    final db = await _ready();
+    final rows = await db.query(
+      'delivery_acks',
+      columns: ['conversation_id', 'message_id'],
+      where: 'owner_id = ?',
+      whereArgs: [userId],
+      orderBy: 'conversation_id ASC, message_id ASC',
+      limit: limit,
+    );
+    final grouped = <String, List<String>>{};
+    for (final row in rows) {
+      final conversationId = row['conversation_id'] as String?;
+      final messageId = row['message_id'] as String?;
+      if (conversationId == null ||
+          conversationId.isEmpty ||
+          messageId == null ||
+          messageId.isEmpty) {
+        continue;
+      }
+      grouped.putIfAbsent(conversationId, () => []).add(messageId);
+    }
+    return grouped;
+  }
+
+  Future<void> removeDeliveryAcks({
+    required String userId,
+    required String conversationId,
+    required List<String> messageIds,
+  }) async {
+    if (userId.isEmpty || conversationId.isEmpty || messageIds.isEmpty) return;
+    final db = await _ready();
+    await db.transaction((txn) async {
+      for (final id in messageIds) {
+        if (id.isEmpty) continue;
+        await txn.delete(
+          'delivery_acks',
+          where: 'owner_id = ? AND conversation_id = ? AND message_id = ?',
+          whereArgs: [userId, conversationId, id],
+        );
+      }
+    });
   }
 
   Future<ThreadCursor?> readCursor(String conversationId) async {
@@ -1625,6 +1694,7 @@ Future<void> _create(Database db, int version) async {
     )
   ''');
   await _createMediaCache(db);
+  await _createDeliveryAcks(db);
   await _createIndexes(db);
 }
 
@@ -1640,6 +1710,18 @@ Future<void> _upgrade(Database db, int oldVersion, int newVersion) async {
     await _createMediaCache(db);
     await _createIndexes(db);
   }
+  if (oldVersion < 3) await _createDeliveryAcks(db);
+}
+
+Future<void> _createDeliveryAcks(Database db) async {
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS delivery_acks (
+      owner_id TEXT NOT NULL,
+      conversation_id TEXT NOT NULL,
+      message_id TEXT NOT NULL,
+      PRIMARY KEY (owner_id, conversation_id, message_id)
+    )
+  ''');
 }
 
 Future<void> _createMediaCache(Database db) async {
@@ -1659,6 +1741,19 @@ Future<void> _createMediaCache(Database db) async {
       PRIMARY KEY (owner_id, media_id)
     )
   ''');
+}
+
+/// Server message ids are 24 hex characters. Call rows use `call-…`.
+bool isServerMessageId(String id) {
+  if (id.length != 24) return false;
+  for (final unit in id.codeUnits) {
+    final hex =
+        (unit >= 48 && unit <= 57) ||
+        (unit >= 97 && unit <= 102) ||
+        (unit >= 65 && unit <= 70);
+    if (!hex) return false;
+  }
+  return true;
 }
 
 Future<void> _createIndexes(Database db) async {

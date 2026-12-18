@@ -73,6 +73,12 @@ class ChatSocketController with WidgetsBindingObserver {
     _reportVisibility();
   }
 
+  /// Clears this chat only while it is still the reported conversation.
+  void releaseOpenChat(String conversationId) {
+    if (_openConversationId != conversationId) return;
+    setOpenChat(null);
+  }
+
   /// True when the frame was written to a live socket.
   bool ackDelivered(String conversationId, List<String> messageIds) {
     if (conversationId.isEmpty || messageIds.isEmpty || !isConnected) {

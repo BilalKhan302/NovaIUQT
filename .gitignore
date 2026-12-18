@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local clone of the API repo. It has its own git history.
+/backend_wholework/

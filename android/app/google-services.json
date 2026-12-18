@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "811890939253",
+    "project_id": "iuqt-chat",
+    "storage_bucket": "iuqt-chat.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:811890939253:android:ce57d935505f3299e66f3c",
+        "android_client_info": {
+          "package_name": "com.pwtool.iuqtapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAqpcDPVQHhaPYmqdPIhayaegjbdzPaaJQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

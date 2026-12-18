@@ -38,6 +38,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
+    observers: [chatRouteObserver],
     initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
     redirect: (context, state) => appRedirect(ref, state),

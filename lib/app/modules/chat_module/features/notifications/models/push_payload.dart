@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// String extras from a JPush notification or custom message.
+/// String fields from an FCM data message.
 class PushPayload {
   const PushPayload({
     required this.fields,
@@ -63,7 +63,9 @@ class PushPayload {
     return PushPayload(
       fields: readPushExtras(message),
       title: _text(message['title']),
-      alert: _text(message['alert']),
+      alert: _text(message['alert']).isNotEmpty
+          ? _text(message['alert'])
+          : _text(message['body']),
     );
   }
 }
@@ -73,19 +75,13 @@ String _text(Object? value) {
   return '';
 }
 
-/// Android puts the server map under `cn.jpush.android.EXTRA`, as a map or a JSON string.
+/// FCM data is a flat string map. A nested `extras` object is accepted too.
 Map<String, String> readPushExtras(Map<String, dynamic> message) {
-  final candidates = <Object?>[
-    message['extras'],
-    message['cn.jpush.android.EXTRA'],
-    message,
-  ];
+  final candidates = <Object?>[message['extras'], message];
   for (final candidate in candidates) {
     final map = _decodeMap(candidate);
-    if (map == null) continue;
-    final nested = _decodeMap(map['cn.jpush.android.EXTRA']);
-    final payload = nested ?? map;
-    if (payload['type'] != null) return _strings(payload);
+    if (map == null || map['type'] == null) continue;
+    return _strings(map);
   }
   return const {};
 }

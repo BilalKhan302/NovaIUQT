@@ -21,7 +21,9 @@ import '../../../shared/services/chat_store.dart';
 import '../../../shared/services/chat_sync.dart';
 import '../../../shared/services/delivery_receipts.dart';
 import '../../conversations/apis/chat_repository.dart';
-import '../services/jpush_gateway.dart';
+import '../../messages/group/apis/group_repository.dart';
+import '../../../shared/models/ws_events.dart';
+import '../services/fcm_gateway.dart';
 
 class PushNotice {
   const PushNotice(this.payload);
@@ -44,9 +46,10 @@ class PushListTabController extends Notifier<ChatListTab?> {
   void clear() => state = null;
 }
 
-final pushListTabProvider = NotifierProvider<PushListTabController, ChatListTab?>(
-  PushListTabController.new,
-);
+final pushListTabProvider =
+    NotifierProvider<PushListTabController, ChatListTab?>(
+      PushListTabController.new,
+    );
 
 final pushControllerProvider = NotifierProvider<PushController, PushState>(
   PushController.new,
@@ -54,7 +57,6 @@ final pushControllerProvider = NotifierProvider<PushController, PushState>(
 
 class PushController extends Notifier<PushState> {
   var _checkingReplacement = false;
-  int? _replacementNoticeId;
   final _seen = <String, DateTime>{};
   void Function()? _pending;
   var _bannerToken = 0;
@@ -65,18 +67,20 @@ class PushController extends Notifier<PushState> {
   String? _expectPath;
   Timer? _registerTimer;
   StreamSubscription<void>? _resumeSub;
+  StreamSubscription<FcmDelivery>? _delivery;
+  StreamSubscription<ServerWsEvent>? _clears;
 
   @override
   PushState build() {
-    final gateway = ref.read(jpushGatewayProvider);
-    gateway.onDelivery = (message, {required opened}) {
+    final gateway = ref.read(fcmGatewayProvider);
+    _delivery = gateway.onDelivery.listen((event) {
       if (!ref.mounted) return;
-      _handle(message, opened: opened);
-    };
-    gateway.onConnected = () {
+      _handle(event.data, opened: event.opened);
+    });
+    gateway.listenForTokenRefresh(() {
       if (!ref.mounted) return;
-      unawaited(_register());
-    };
+      unawaited(_register(force: true));
+    });
     ref.listen(sessionProvider, (previous, next) {
       final status = next.value?.status;
       if (status == SessionStatus.ready ||
@@ -91,14 +95,23 @@ class PushController extends Notifier<PushState> {
     _resumeSub = socket.resumed.listen((_) {
       if (!ref.mounted) return;
       unawaited(_register(force: true));
+      unawaited(_clearReadTrays());
       unawaited(DeliveryReceipts(ref).flush());
+    });
+    _clears = socket.events.listen((event) {
+      if (event is! UnknownWsEvent || event.type != 'notification.clear') {
+        return;
+      }
+      final id = event.data['conversation_id']?.toString() ?? '';
+      if (id.isEmpty) return;
+      unawaited(gateway.cancelConversation(id));
     });
     ref.onDispose(() {
       _registerTimer?.cancel();
       _resumeSub?.cancel();
+      _delivery?.cancel();
+      _clears?.cancel();
       router.routerDelegate.removeListener(_flush);
-      gateway.onDelivery = null;
-      gateway.onConnected = null;
     });
     Future.microtask(() {
       if (!ref.mounted) return;
@@ -136,7 +149,7 @@ class PushController extends Notifier<PushState> {
         await preferences.setPrivacyAccepted(true);
       }
       if (!ref.mounted) return;
-      await ref.read(jpushGatewayProvider).start();
+      await ref.read(fcmGatewayProvider).start();
       if (!ref.mounted || !_hasSession) return;
       await _register();
     } finally {
@@ -146,28 +159,28 @@ class PushController extends Notifier<PushState> {
 
   Future<void> _register({bool force = false}) async {
     if (!_hasSession) return;
-    final gateway = ref.read(jpushGatewayProvider);
+    final gateway = ref.read(fcmGatewayProvider);
     final platform = gateway.mobilePlatform;
     final userId = ref.read(sessionProvider).value?.profile?.id;
     if (platform == null || userId == null || userId.isEmpty) return;
-    final registrationId = await gateway.registrationId();
+    final token = await gateway.token();
     if (!ref.mounted) return;
     if (ref.read(sessionProvider).value?.profile?.id != userId) return;
-    if (registrationId.isEmpty) {
+    if (token == null || token.isEmpty) {
       _scheduleRegister();
       return;
     }
     try {
-      await ref.read(deviceRepositoryProvider).register(
-        userId: userId,
-        registrationId: registrationId,
-        platform: platform,
-        force: force,
-      );
+      await ref
+          .read(deviceRepositoryProvider)
+          .register(
+            userId: userId,
+            registrationId: token,
+            platform: platform,
+            force: force,
+          );
       _registerAttempt = 0;
-      debugPrint(
-        'Device register ok user=$userId rid=${_mask(registrationId)}',
-      );
+      debugPrint('Device register ok user=$userId token=${_mask(token)}');
     } on AppFailure catch (failure) {
       debugPrint('Device register failed: ${failure.code.name}');
       _scheduleRegister();
@@ -194,7 +207,7 @@ class PushController extends Notifier<PushState> {
     final payload = PushPayload.fromMessage(message);
     if (payload.type.isEmpty) return;
     if (payload.type == 'session_replaced') {
-      unawaited(_confirmReplacement(message));
+      unawaited(_confirmReplacement());
       return;
     }
     if (!_fresh(payload.dedupeKey(opened: opened))) return;
@@ -202,36 +215,31 @@ class PushController extends Notifier<PushState> {
   }
 
   /// The server sends this to the previous session's devices. A login on this
-  /// phone keeps the same registration id, so the alert arrives here while the
-  /// new token is still valid. Log out only when the API says this session is dead.
-  Future<void> _confirmReplacement(Map<String, dynamic> message) async {
-    final noticeId = _notificationId(message);
-    if (noticeId != null) _replacementNoticeId = noticeId;
+  /// phone can receive it while the new token is still valid. Log out only
+  /// when the API says this session is dead.
+  Future<void> _confirmReplacement() async {
     if (_checkingReplacement) return;
     _checkingReplacement = true;
     try {
       await ref.read(authRepositoryProvider).me();
       if (!ref.mounted) return;
-      final pending = _replacementNoticeId;
-      if (pending != null) {
-        ref.read(jpushGatewayProvider).clearNotification(pending);
-      }
     } on AppFailure catch (failure) {
       if (!ref.mounted || !isSessionReplacement(failure)) return;
       ref.read(sessionEventsProvider).notifyReplaced();
     } finally {
       _checkingReplacement = false;
-      _replacementNoticeId = null;
     }
   }
 
-  int? _notificationId(Map<String, dynamic> message) {
-    final extras = message['extras'];
-    if (extras is! Map) return null;
-    final raw = extras['cn.jpush.android.NOTIFICATION_ID'];
-    if (raw is int) return raw;
-    if (raw is num) return raw.toInt();
-    return int.tryParse('$raw');
+  Future<void> _clearReadTrays() async {
+    final items = ref.read(conversationListProvider).value?.items;
+    if (items == null) return;
+    final gateway = ref.read(fcmGatewayProvider);
+    for (final item in items) {
+      if (item.unreadCount == 0) {
+        await gateway.cancelConversation(item.conversationId);
+      }
+    }
   }
 
   void _route(PushPayload payload, {required bool opened}) {
@@ -240,13 +248,20 @@ class PushController extends Notifier<PushState> {
         if (opened) {
           final id = payload.conversationId;
           _whenReady(
-            () => _openConversation(payload),
+            () => unawaited(_openConversation(payload)),
             expectPath: id == null ? null : '/conversations/$id',
           );
           return;
         }
         if (ref.read(chatSocketControllerProvider).isInBackground) return;
-        if (!_viewing(payload.conversationId)) _showNotice(payload);
+        if (_viewing(payload.conversationId)) {
+          final id = payload.conversationId;
+          if (id != null) {
+            unawaited(ref.read(fcmGatewayProvider).cancelConversation(id));
+          }
+          return;
+        }
+        _showNotice(payload);
         return;
       case 'friend_request':
         if (opened) {
@@ -264,7 +279,7 @@ class PushController extends Notifier<PushState> {
         return;
       case 'group_added':
         if (opened) {
-          _whenReady(() => _openConversation(payload));
+          _whenReady(() => unawaited(_openConversation(payload)));
           return;
         }
         _showNotice(payload);
@@ -314,21 +329,63 @@ class PushController extends Notifier<PushState> {
     _openCallHistory();
   }
 
-  void _openConversation(PushPayload payload) {
+  Future<void> _openConversation(PushPayload payload) async {
     final id = payload.conversationId;
     if (id == null) return;
+    unawaited(ref.read(fcmGatewayProvider).cancelConversation(id));
     unawaited(_ackOpened(id));
     if (_viewing(id)) return;
-    final known = _knownGroup(id);
-    final group = known ?? false;
-    ref.read(routerProvider).push(
-      AppRoutes.conversationLocation(
-        id,
-        title: group ? payload.groupName : payload.senderName,
-        kind: known == true ? 'group' : null,
-        peerId: known == true ? null : payload.fields['sender_id'],
-      ),
-    );
+    final group = await _resolveGroup(id);
+    if (!ref.mounted || _viewing(id)) return;
+    ref
+        .read(routerProvider)
+        .push(
+          AppRoutes.conversationLocation(
+            id,
+            title: group == true ? payload.groupName : payload.senderName,
+            kind: group == true ? 'group' : null,
+            peerId: group == false ? payload.fields['sender_id'] : null,
+          ),
+        );
+  }
+
+  /// True for a group, false for a private chat, null when the type is unknown.
+  Future<bool?> _resolveGroup(String conversationId) async {
+    final known = _knownGroup(conversationId);
+    if (known != null) return known;
+    final saved = await ref
+        .read(chatStoreProvider)
+        .conversation(conversationId);
+    if (saved != null) return saved.isGroup;
+    if (!ref.mounted) return null;
+    final listed = await _listedGroup(conversationId);
+    if (listed != null) return listed;
+    if (!ref.mounted) return null;
+    try {
+      await ref.read(groupRepositoryProvider).get(conversationId);
+      return true;
+    } on AppFailure catch (failure) {
+      if (failure.code == FailureCode.notFound) return null;
+      debugPrint('Notification conversation type unavailable: $failure');
+      return null;
+    }
+  }
+
+  Future<bool?> _listedGroup(String conversationId) async {
+    final repository = ref.read(chatRepositoryProvider);
+    var offset = 0;
+    for (var page = 0; page < 10; page++) {
+      final result = await repository.listConversations(
+        limit: 50,
+        offset: offset,
+      );
+      for (final item in result.items) {
+        if (item.conversationId == conversationId) return item.isGroup;
+      }
+      offset += result.items.length;
+      if (result.items.isEmpty || offset >= result.total) return null;
+    }
+    return null;
   }
 
   bool? _knownGroup(String conversationId) {
@@ -395,9 +452,7 @@ class PushController extends Notifier<PushState> {
 
   void _refreshInbox() {
     if (!ref.exists(conversationListProvider)) return;
-    unawaited(
-      ref.read(conversationListProvider.notifier).refresh(force: true),
-    );
+    unawaited(ref.read(conversationListProvider.notifier).refresh(force: true));
   }
 
   void _showNotice(PushPayload payload) {

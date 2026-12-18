@@ -47,6 +47,9 @@ import '../../widgets/video_message_bubble.dart';
 
 const _chatIcons = 'assets/iuqt_icons/chatModuleIcons/messages_chat_subscreen';
 
+/// Reports when the open chat is covered by another route.
+final chatRouteObserver = RouteObserver<ModalRoute<void>>();
+
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({
     required this.conversationId,
@@ -69,7 +72,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen> {
+class _ChatScreenState extends ConsumerState<ChatScreen> with RouteAware {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _composer = ChatComposerController();
@@ -86,6 +89,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _highlightKey = GlobalKey();
   String? _focused;
   ConversationListController? _inbox;
+  ModalRoute<void>? _route;
+  var _chatVisible = false;
+  var _visibilityQueued = false;
+  var _pendingVisible = false;
 
   @override
   void initState() {
@@ -94,10 +101,57 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _inbox = ref.read(conversationListProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _inbox?.reading(widget.conversationId, open: true);
-      ref.read(chatSocketControllerProvider).setOpenChat(widget.conversationId);
       ref.read(threadProvider(widget.conversationId).notifier).showLatest();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is ModalRoute<void> && !identical(_route, route)) {
+      if (_route != null) chatRouteObserver.unsubscribe(this);
+      _route = route;
+      chatRouteObserver.subscribe(this, route);
+    }
+    _scheduleVisibility(route?.isCurrent ?? false);
+  }
+
+  @override
+  void didPush() => _scheduleVisibility(true);
+
+  @override
+  void didPopNext() => _scheduleVisibility(true);
+
+  @override
+  void didPushNext() => _scheduleVisibility(false);
+
+  @override
+  void didPop() => _scheduleVisibility(false);
+
+  void _scheduleVisibility(bool visible) {
+    _pendingVisible = visible;
+    if (_visibilityQueued) return;
+    _visibilityQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _visibilityQueued = false;
+      if (!mounted) return;
+      _setChatVisible(_pendingVisible);
+    });
+  }
+
+  void _setChatVisible(bool visible) {
+    if (!mounted || _chatVisible == visible) return;
+    _chatVisible = visible;
+    final socket = ref.read(chatSocketControllerProvider);
+    if (visible) {
+      _inbox?.reading(widget.conversationId, open: true);
+      socket.setOpenChat(widget.conversationId);
+      ref.read(threadProvider(widget.conversationId).notifier).noteVisible();
+    } else {
+      _inbox?.reading(widget.conversationId, open: false);
+      socket.releaseOpenChat(widget.conversationId);
+    }
   }
 
   Future<void> _joinGroup() async {
@@ -117,8 +171,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    chatRouteObserver.unsubscribe(this);
     _inbox?.reading(widget.conversationId, open: false);
-    ref.read(chatSocketControllerProvider).setOpenChat(null);
+    ref.read(chatSocketControllerProvider).releaseOpenChat(widget.conversationId);
     _scroll.removeListener(_rememberScroll);
     _input.dispose();
     _scroll.dispose();

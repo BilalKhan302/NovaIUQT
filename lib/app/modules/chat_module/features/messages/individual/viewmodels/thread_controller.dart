@@ -1842,6 +1842,12 @@ class ThreadController extends AsyncNotifier<ThreadState> {
     } catch (_) {}
   }
 
+  void noteVisible() {
+    final messages = state.value?.messages;
+    if (messages == null || messages.isEmpty) return;
+    unawaited(_markRead(messages));
+  }
+
   Future<void> _markRead(List<ChatMessageItem> messages) async {
     await Future<void>.delayed(Duration.zero);
     if (!ref.mounted) return;
